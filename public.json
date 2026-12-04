@@ -1,6 +1,13 @@
 {
   "settings": {
-    "defaultRoleName": "代码大师"
+    "defaultRoleName": "代码大师",
+    "defaultContextConfig": {
+      "mode": "recent_all",
+      "recentCount": 6,
+      "targetRole": "user",
+      "roleCount": 3,
+      "manualSelectedIds": []
+    }
   },
   "roles": [
     {

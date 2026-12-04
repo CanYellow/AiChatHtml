@@ -15,7 +15,7 @@
     
     /* 聊天区域 */
     .chat-box { 
-      height: calc(100vh - 420px); min-height: 280px; overflow-y: auto; 
+      height: calc(100vh - 450px); min-height: 280px; overflow-y: auto; 
       border: 1px solid #ddd; padding: 1rem; margin-bottom: 0.5rem; border-radius: 8px; 
       transition: font-size 0.2s;
     }
@@ -44,11 +44,11 @@
     
     /* 项目/分支栏 */
     .session-bar { display: flex; gap: 0.5rem; align-items: center; overflow-x: auto; padding-bottom: 0.3rem; margin-bottom: 0.3rem; }
-    .session-tab { padding: 0.2rem 0.7rem; border-radius: 6px; background: #e9ecef; cursor: pointer; white-space: nowrap; font-size: 0.85em; }
+    .session-tab { padding: 0.2rem 0.7rem; border-radius: 6px; background: #e9ecef; cursor: pointer; white-space: nowrap; font-size: 0.85em; user-select: none; }
     .session-tab.active { background: #495057; color: white; }
 
     .branch-bar { display: flex; gap: 0.5rem; align-items: center; overflow-x: auto; padding-bottom: 0.3rem; margin-bottom: 0.4rem; border-bottom: 1px dashed #ccc; }
-    .branch-tab { padding: 0.15rem 0.6rem; border-radius: 15px; background: #f1f3f5; cursor: pointer; white-space: nowrap; font-size: 0.8em; border: 1px solid #ced4da; }
+    .branch-tab { padding: 0.15rem 0.6rem; border-radius: 15px; background: #f1f3f5; cursor: pointer; white-space: nowrap; font-size: 0.8em; border: 1px solid #ced4da; user-select: none; }
     .branch-tab.active { background: #0288d1; color: white; border-color: #0288d1; }
 
     /* 上下文管理栏设计 */
@@ -155,6 +155,24 @@
     </article>
   </dialog>
 
+  <!-- 复制项目弹窗 -->
+  <dialog :open="showCopyModal">
+    <article>
+      <header>
+        <a href="#" aria-label="Close" class="close" @click.prevent="showCopyModal = false"></a>
+        <strong>复制当前项目</strong>
+      </header>
+      <p>请选择在复制时要保留的内容：</p>
+      <label><input type="checkbox" v-model="copyOpts.systemPrompt"> 保留专属系统提示词</label>
+      <label><input type="checkbox" v-model="copyOpts.contextConfig"> 保留上下文策略设置</label>
+      <label><input type="checkbox" v-model="copyOpts.messages"> 保留所有分支及聊天历史</label>
+      <footer style="margin-top: 1rem; text-align: right;">
+        <button class="secondary outline" @click="showCopyModal = false" style="width: auto; display: inline-block; margin-right: 0.5rem;">取消</button>
+        <button @click="executeCopySession" style="width: auto; display: inline-block;">确认复制</button>
+      </footer>
+    </article>
+  </dialog>
+
   <!-- 模型与角色配置 -->
   <div class="controls-grid">
     <label>
@@ -178,10 +196,13 @@
     <small style="white-space: nowrap;">📁 项目:</small>
     <div v-for="s in currentRoleRecord.sessions" 
          :class="['session-tab', { active: currentRoleRecord.activeSessionId === s.id }]"
-         @click="switchSession(s.id)">
+         @click="switchSession(s.id)"
+         @dblclick="renameSession(s.id)"
+         title="双击重命名">
       {{ s.name }}
     </div>
     <button class="outline secondary" style="padding: 0.1rem 0.5rem; margin: 0; width: auto; font-size: 0.8em;" @click="createSession">+ 新项目</button>
+    <button class="outline secondary" style="padding: 0.1rem 0.5rem; margin: 0; width: auto; font-size: 0.8em;" @click="showCopyModal = true">⎘ 复制项目</button>
     <button class="outline contrast" style="padding: 0.1rem 0.5rem; margin: 0; width: auto; font-size: 0.8em;" @click="deleteCurrentSession" v-if="currentRoleRecord.sessions.length > 1">删除项目</button>
   </div>
 
@@ -190,10 +211,20 @@
     <small style="white-space: nowrap;">🌿 分支:</small>
     <div v-for="b in currentSession.branches" 
          :class="['branch-tab', { active: currentSession.activeBranchId === b.id }]"
-         @click="switchBranch(b.id)">
+         @click="switchBranch(b.id)"
+         @dblclick="renameBranch(b.id)"
+         title="双击重命名">
       {{ b.name }}
     </div>
     <button class="outline contrast" style="padding: 0.1rem 0.4rem; margin: 0; width: auto; border-radius: 15px; font-size: 0.75em;" @click="deleteCurrentBranch" v-if="currentSession.branches.length > 1" title="删除当前分支">✕ 删分支</button>
+  </div>
+
+  <!-- 项目专属系统提示词 -->
+  <div v-if="currentSession" style="margin-bottom: 0.5rem;">
+    <details>
+      <summary style="font-size: 0.85em; color: #555; cursor: pointer; user-select: none;">⚙️ 当前项目专属系统提示词 (点击展开)</summary>
+      <textarea v-model="currentSession.systemPrompt" @change="saveData" rows="3" style="font-size: 0.85em; margin-top: 0.5rem; margin-bottom: 0;" placeholder="留空则默认使用当前角色的全局提示词..."></textarea>
+    </details>
   </div>
 
   <!-- 聊天窗口 -->
@@ -317,6 +348,9 @@
       isImporting: false,
       exportOpts: { settings: true, providers: true, roles: true, history: true },
       
+      showCopyModal: false,
+      copyOpts: { systemPrompt: true, contextConfig: true, messages: false },
+
       editingMsgIndex: -1,
       editContent: "",
 
@@ -339,6 +373,7 @@
             sessions: [{
               id: sid,
               name: "默认项目 1",
+              systemPrompt: "", // 专属系统提示词
               activeBranchId: bid,
               branches: [{ 
                 id: bid, 
@@ -460,6 +495,7 @@
               h.sessions = oldBranches.map((ob, idx) => ({
                 id: ob.id || (Date.now() + idx),
                 name: ob.name.replace('分支', '项目'),
+                systemPrompt: "",
                 activeBranchId: ob.id || (Date.now() + idx),
                 branches: [{
                   id: ob.id || (Date.now() + idx),
@@ -473,8 +509,9 @@
               delete h.activeBranchId;
             }
 
-            // 补充 contextConfig 与 消息 id
+            // 补充 contextConfig 与 消息 id 与 systemPrompt
             (h.sessions || []).forEach(s => {
+              if (s.systemPrompt === undefined) s.systemPrompt = "";
               (s.branches || []).forEach(b => {
                 if (!b.contextConfig) {
                   b.contextConfig = JSON.parse(JSON.stringify(localData.settings.defaultContextConfig));
@@ -512,6 +549,7 @@
         const newSession = {
           id: sid,
           name: `项目 ${this.currentRoleRecord.sessions.length + 1}`,
+          systemPrompt: "",
           activeBranchId: bid,
           branches: [{ 
             id: bid, 
@@ -522,6 +560,43 @@
         };
         this.currentRoleRecord.sessions.push(newSession);
         this.currentRoleRecord.activeSessionId = sid;
+        this.saveData();
+      },
+      executeCopySession() {
+        const sid = Date.now();
+        const bid = sid + 1;
+        const sourceSession = this.currentSession;
+        
+        let newBranches = [{ 
+          id: bid, 
+          name: "主时间线", 
+          contextConfig: this.copyOpts.contextConfig ? JSON.parse(JSON.stringify(this.currentContextConfig)) : JSON.parse(JSON.stringify(this.data.settings.defaultContextConfig)),
+          messages: [] 
+        }];
+
+        if (this.copyOpts.messages) {
+          // 深度拷贝所有分支和消息
+          newBranches = JSON.parse(JSON.stringify(sourceSession.branches));
+          // 重新生成分支ID避免冲突
+          newBranches.forEach((b, idx) => {
+            b.id = bid + idx;
+            if (!this.copyOpts.contextConfig) {
+              b.contextConfig = JSON.parse(JSON.stringify(this.data.settings.defaultContextConfig));
+            }
+          });
+        }
+
+        const newSession = {
+          id: sid,
+          name: `${sourceSession.name} (副本)`,
+          systemPrompt: this.copyOpts.systemPrompt ? sourceSession.systemPrompt : "",
+          activeBranchId: newBranches[0].id,
+          branches: newBranches
+        };
+
+        this.currentRoleRecord.sessions.push(newSession);
+        this.currentRoleRecord.activeSessionId = sid;
+        this.showCopyModal = false;
         this.saveData();
       },
       switchSession(sid) {
@@ -539,6 +614,16 @@
           this.saveData();
         }
       },
+      renameSession(sid) {
+        const s = this.currentRoleRecord.sessions.find(x => x.id === sid);
+        if (s) {
+          const newName = prompt("重命名项目:", s.name);
+          if (newName && newName.trim()) {
+            s.name = newName.trim();
+            this.saveData();
+          }
+        }
+      },
 
       // --- 真正的分支管理 ---
       switchBranch(bid) {
@@ -554,6 +639,16 @@
           branches.splice(idx, 1);
           this.currentSession.activeBranchId = branches[0].id;
           this.saveData();
+        }
+      },
+      renameBranch(bid) {
+        const b = this.currentSession.branches.find(x => x.id === bid);
+        if (b) {
+          const newName = prompt("重命名分支:", b.name);
+          if (newName && newName.trim()) {
+            b.name = newName.trim();
+            this.saveData();
+          }
         }
       },
       // 从任意消息节点派生出新分支 (延续父分支的上下文配置)
@@ -659,6 +754,11 @@
           content: m.content
         }));
 
+        // 优先使用当前项目的专属系统提示词，如果为空则回退到角色的全局提示词
+        const activeSystemPrompt = (this.currentSession && this.currentSession.systemPrompt.trim()) 
+                                   ? this.currentSession.systemPrompt 
+                                   : this.currentRole.prompt;
+
         const aiMsg = { id: 'msg_' + (Date.now() + 1), role: 'assistant', content: '' };
         this.currentMessages.push(aiMsg);
         this.isGenerating = true;
@@ -670,7 +770,7 @@
             body: JSON.stringify({
               model: targetProvider.model,
               messages: [
-                { role: "system", content: this.currentRole.prompt },
+                { role: "system", content: activeSystemPrompt },
                 ...finalContext
               ],
               stream: true
