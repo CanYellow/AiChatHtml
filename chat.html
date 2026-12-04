@@ -97,11 +97,13 @@
         </div>
         <div>
           <h6>本地文件导入 / 导出</h6>
-          <div class="grid" style="margin-bottom: 0.5rem;">
-            <label><input type="checkbox" v-model="exportOpts.settings"> 基础设置+上下文默认</label>
+          <div class="grid" style="margin-bottom: 0.5rem; font-size: 0.85em;">
+            <label><input type="checkbox" v-model="exportOpts.settings"> 基础设置</label>
             <label><input type="checkbox" v-model="exportOpts.providers"> 服务商/Key</label>
             <label><input type="checkbox" v-model="exportOpts.roles"> 角色预设</label>
-            <label><input type="checkbox" v-model="exportOpts.history"> 聊天历史</label>
+            <label><input type="checkbox" v-model="exportOpts.history_sessions"> 项目与分支结构</label>
+            <label><input type="checkbox" v-model="exportOpts.history_context"> 上下文策略配置</label>
+            <label><input type="checkbox" v-model="exportOpts.history_messages"> 聊天消息记录</label>
           </div>
           <div class="grid">
             <button @click="exportData" class="outline">⬇️ 导出 JSON 配置</button>
@@ -365,7 +367,16 @@
       isGenerating: false,
       showSettings: false,
       isImporting: false,
-      exportOpts: { settings: true, providers: true, roles: true, history: true },
+      
+      // 细粒度导出选项
+      exportOpts: { 
+        settings: true, 
+        providers: true, 
+        roles: true, 
+        history_sessions: true, 
+        history_context: true, 
+        history_messages: true 
+      },
       
       showCopyModal: false,
       copyOpts: { systemPrompt: true, contextConfig: true, messages: false },
@@ -924,7 +935,25 @@
         if (this.exportOpts.settings) payload.settings = this.data.settings;
         if (this.exportOpts.providers) payload.providers = this.data.providers;
         if (this.exportOpts.roles) payload.roles = this.data.roles;
-        if (this.exportOpts.history) payload.history = this.data.history;
+        
+        if (this.exportOpts.history_sessions) {
+          // 深拷贝历史记录以进行裁剪
+          let historyCopy = JSON.parse(JSON.stringify(this.data.history));
+          
+          historyCopy.forEach(roleRecord => {
+            roleRecord.sessions.forEach(session => {
+              session.branches.forEach(branch => {
+                if (!this.exportOpts.history_context) {
+                  delete branch.contextConfig;
+                }
+                if (!this.exportOpts.history_messages) {
+                  branch.messages = [];
+                }
+              });
+            });
+          });
+          payload.history = historyCopy;
+        }
 
         const blob = new Blob([JSON.stringify(payload, null, 2)], { type: "application/json" });
         const url = URL.createObjectURL(blob);
