@@ -143,6 +143,17 @@
       </div>
 
       <hr>
+      <h6>角色与全局提示词配置</h6>
+      <div v-for="(r, index) in data.roles" :key="index" style="margin-bottom: 1rem; padding: 0.8rem; border: 1px solid #e9ecef; border-radius: 6px; background: #f8f9fa;">
+        <div style="display: flex; gap: 0.5rem; margin-bottom: 0.5rem;">
+          <input v-model="r.name" placeholder="角色名称" @change="saveData" style="margin-bottom: 0; flex: 1;">
+          <button @click="deleteRole(index)" class="outline contrast" style="width: auto; margin-bottom: 0; padding: 0.2rem 0.8rem;">删除</button>
+        </div>
+        <textarea v-model="r.prompt" placeholder="全局系统提示词" @change="saveData" rows="2" style="margin-bottom: 0;"></textarea>
+      </div>
+      <button @click="data.roles.push({name:'新角色', prompt:''}); saveData()" class="outline outline-secondary"> + 添加角色</button>
+
+      <hr>
       <h6>服务商与模型配置</h6>
       <div v-for="(p, index) in data.providers" :key="index" class="grid" style="margin-bottom: 0.5rem;">
         <input v-model="p.name" placeholder="名称" @change="saveData">
@@ -534,12 +545,33 @@
         if (!hasProvider && this.data.providers.length > 0) {
           this.data.settings.defaultProviderName = this.data.providers[0].name;
         }
+        
+        const hasRole = this.data.roles.some(r => r.name === this.data.settings.defaultRoleName);
+        if (!hasRole && this.data.roles.length > 0) {
+          this.data.settings.defaultRoleName = this.data.roles[0].name;
+        }
 
         this.scrollToBottom();
       },
 
       saveData() {
         localStorage.setItem('mychat_pro_data', JSON.stringify(this.data));
+      },
+
+      // --- 角色管理 ---
+      deleteRole(index) {
+        if (this.data.roles.length <= 1) {
+          alert("至少需要保留一个角色！");
+          return;
+        }
+        if (confirm("确定删除此角色吗？相关的历史记录不会被删除，但可能无法匹配到角色。")) {
+          const deletedName = this.data.roles[index].name;
+          this.data.roles.splice(index, 1);
+          if (this.data.settings.defaultRoleName === deletedName) {
+            this.data.settings.defaultRoleName = this.data.roles[0].name;
+          }
+          this.saveData();
+        }
       },
 
       // --- 项目/会话管理 ---
