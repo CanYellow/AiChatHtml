@@ -1,0 +1,14 @@
+
+## 4. 核心机制解析
+### 4.1 上下文计算 (`calculatedContextList`)
+每次发送请求前，系统会根据当前分支的 `contextConfig` 动态计算要携带的历史消息。
+- `recent_all`：直接 `slice` 数组末尾的 N 条。
+- `recent_role`：从后往前遍历，筛选出特定角色（user/assistant）的 N 条。
+- `manual`：根据 `manualSelectedIds` 数组过滤消息。
+
+### 4.2 分支与时间线 (`forkFromMessage` / `saveAsNewBranch`)
+当用户编辑历史消息或点击“派生”时，系统会深拷贝当前消息节点及之前的消息，生成一个新的 `branch` 对象，并将其推入当前 `session.branches` 数组中，实现无损的时间线分叉。
+
+### 4.3 自繁殖机制 (`exportSelfHTML`)
+在 PetiteVue 挂载前，通过 `window.PRISTINE_HTML` 保存了最原始的 HTML 字符串。
+导出时，将当前的 `this.data` 序列化为 JSON，使用正则表达式替换掉 `// --- DATA_START ---` 和 `// --- DATA_END ---` 之间的 `DEFAULT_DATA`，生成包含最新状态的 HTML 文件。
