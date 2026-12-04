@@ -190,3 +190,46 @@
 > **开发者规范声明**：
 > 本文档涵盖了 MyChat Pro V3 的所有功能细节。在进行二次开发或配置编写时，请严格遵循以下 JSON 结构规范：
 
+
+---
+
+> **开发者规范声明**：
+
+> 本文档涵盖了 MyChat Pro V3 的所有功能细节。在进行二次开发或配置编写时，请严格遵循以下 JSON 结构规范：
+
+`````
+// 完整的配置结构示例 (all.json)
+{
+"settings": {
+"importQueue": "https://...",
+"defaultProviderName": "DeepSeek",
+"defaultRoleName": "默认助手",
+"globalFontSize": 16,
+"chatFontSize": 16,
+"defaultContextConfig": {
+  "mode": "recent_all",
+  "recentCount": 6,
+  "targetRole": "user",
+  "roleCount": 3,
+  "manualSelectedIds": []
+}
+},
+"providers": [
+{
+  "name": "DeepSeek",
+  "url": "https://api.deepseek.com/v1",
+  "model": "deepseek-chat",
+  "key": "sk-xxxxxx"
+}
+],
+"roles": [
+{
+  "name": "默认助手",
+  "prompt": "你是一个有用的AI助手。"
+}
+],
+"history": [
+// 历史记录结构较为复杂，建议通过 GUI 生成后导出查看
+]
+}
+`````
