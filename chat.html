@@ -104,9 +104,12 @@
             <label><input type="checkbox" v-model="exportOpts.history"> 聊天历史</label>
           </div>
           <div class="grid">
-            <button @click="exportData" class="outline">⬇️ 导出配置</button>
-            <label for="file-upload" role="button" class="secondary outline" style="text-align: center; cursor: pointer; margin-bottom: 0;">⬆️ 导入配置</label>
+            <button @click="exportData" class="outline">⬇️ 导出 JSON 配置</button>
+            <label for="file-upload" role="button" class="secondary outline" style="text-align: center; cursor: pointer; margin-bottom: 0;">⬆️ 导入 JSON 配置</label>
             <input id="file-upload" type="file" @change="importFromLocal" accept=".json" style="display: none;">
+          </div>
+          <div style="margin-top: 0.5rem;">
+            <button @click="exportSelfHTML" style="background-color: #00897b; border-color: #00897b;">🧬 导出为单文件 HTML (自繁殖)</button>
           </div>
         </div>
       </div>
@@ -326,6 +329,10 @@
   </form>
 
   <script>
+    // 在 PetiteVue 接管并修改 DOM 之前，保存最原始的 HTML 结构
+    window.PRISTINE_HTML = '<!DOCTYPE html>\n' + document.documentElement.outerHTML;
+
+    // --- DATA_START ---
     const DEFAULT_DATA = {
       settings: {
         importQueue: "",
@@ -350,6 +357,7 @@
       ],
       history: []
     };
+    // --- DATA_END ---
 
     PetiteVue.createApp({
       data: JSON.parse(JSON.stringify(DEFAULT_DATA)),
@@ -925,6 +933,30 @@
         a.download = `mychat_v3_${new Date().toISOString().slice(0,10)}.json`;
         document.body.appendChild(a); a.click();
         setTimeout(() => { document.body.removeChild(a); URL.revokeObjectURL(url); }, 100);
+      },
+      
+      // --- 自繁殖 HTML 导出 ---
+      exportSelfHTML() {
+        try {
+          // 将当前内存中的数据序列化
+          const currentDataStr = JSON.stringify(this.data, null, 2);
+          
+          // 使用正则表达式替换掉初始 HTML 中 DATA_START 和 DATA_END 之间的内容
+          const regex = /(\/\/ --- DATA_START ---\s*const DEFAULT_DATA = )[\s\S]*?(;\s*\/\/ --- DATA_END ---)/;
+          const newHtml = window.PRISTINE_HTML.replace(regex, `$1${currentDataStr}$2`);
+          
+          // 触发下载
+          const blob = new Blob([newHtml], { type: "text/html;charset=utf-8" });
+          const url = URL.createObjectURL(blob);
+          const a = document.createElement('a');
+          a.href = url;
+          a.download = `mychat_pro_v3_backup_${new Date().toISOString().slice(0,10)}.html`;
+          document.body.appendChild(a); 
+          a.click();
+          setTimeout(() => { document.body.removeChild(a); URL.revokeObjectURL(url); }, 100);
+        } catch (e) {
+          alert("导出单文件 HTML 失败：" + e.message);
+        }
       }
     }).mount();
   </script>
