@@ -1,0 +1,352 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>极简掌控者 Chat Pro</title>
+  <link rel="stylesheet" href="https://cdn.staticfile.net/picocss/2.0.6/pico.min.css">
+  <script src="https://cdn.staticfile.net/petite-vue/0.4.1/petite-vue.iife.js"></script>
+  <script src="https://cdn.staticfile.net/marked/12.0.1/marked.min.js"></script>
+  <style>
+    .chat-box { height: 65vh; overflow-y: auto; border: 1px solid #ddd; padding: 1rem; margin-bottom: 1rem; border-radius: 8px; }
+    .msg { margin-bottom: 1rem; padding: 0.5rem 1rem; border-radius: 8px; }
+    .msg.user { background: #e3f2fd; margin-left: 20%; }
+    .msg.assistant { background: #f5f5f5; margin-right: 20%; }
+    .msg.assistant p { margin-bottom: 0.5rem; }
+    .msg.assistant pre { background: #2d2d2d; color: #ccc; padding: 1rem; border-radius: 4px; overflow-x: auto; }
+    textarea.queue { font-family: monospace; white-space: pre; height: 100px; }
+  </style>
+</head>
+<body class="container" v-scope @vue:mounted="init">
+
+  <nav>
+    <ul><li><strong>MyChat Pro</strong></li></ul>
+    <ul><li><a href="#" @click.prevent="showSettings = true">⚙️ 掌控中心 (导入/导出/配置)</a></li></ul>
+  </nav>
+
+  <!-- 掌控中心面板 -->
+  <dialog :open="showSettings">
+    <article style="max-width: 800px; width: 100%;">
+      <header>
+        <a href="#" aria-label="Close" class="close" @click.prevent="showSettings = false"></a>
+        <strong>掌控中心</strong>
+      </header>
+      
+      <div class="grid">
+        <!-- 左侧：导入队列 -->
+        <div>
+          <h6>网络导入队列 (串行执行，后导入覆盖先导入)</h6>
+          <small>一行一个 JSON 链接 (例如先放 Git 公开链接，再放 COS 私有链接)</small>
+          <textarea v-model="data.settings.importQueue" class="queue" placeholder="https://.../public.json&#10;https://.../private.json"></textarea>
+          <button @click="runImportQueue" :aria-busy="isImporting" class="secondary">执行队列导入</button>
+        </div>
+
+        <!-- 右侧：本地文件导入 / 导出 -->
+        <div>
+          <h6>本地文件导入 / 导出</h6>
+          <small>勾选需要导出的模块：</small><br>
+          <label><input type="checkbox" v-model="exportOpts.settings"> 基础设置 (默认项)</label>
+          <label><input type="checkbox" v-model="exportOpts.providers"> 服务商与 API Key (敏感)</label>
+          <label><input type="checkbox" v-model="exportOpts.roles"> 角色与场景预设</label>
+          <label><input type="checkbox" v-model="exportOpts.history"> 聊天记录</label>
+          
+          <div class="grid" style="margin-top: 1rem;">
+            <!-- 本地导出 (下载) 按钮 -->
+            <button @click="exportData" class="outline">⬇️ 下载选中内容</button>
+            
+            <!-- 本地导入 (上传) 按钮 -->
+            <label for="file-upload" role="button" class="secondary outline" style="text-align: center; cursor: pointer; margin-bottom: 0;">
+              ⬆️ 上传本地配置
+            </label>
+            <!-- 隐藏原生 input，通过 label 触发 -->
+            <input id="file-upload" type="file" @change="importFromLocal" accept=".json" style="display: none;">
+          </div>
+        </div>
+
+      </div>
+
+      <hr>
+      
+      <!-- 服务商与默认项配置 -->
+      <h6>服务商与模型配置 (Providers)</h6>
+      <div v-for="(p, index) in data.providers" :key="index" class="grid">
+        <input v-model="p.name" placeholder="服务商名称 (如 DeepSeek)">
+        <input v-model="p.url" placeholder="Base URL">
+        <input v-model="p.model" placeholder="默认模型 (如 deepseek-chat)">
+        <input v-model="p.key" type="password" placeholder="API Key">
+        <button @click="data.providers.splice(index, 1)" class="outline contrast" style="max-width: 80px;">删除</button>
+      </div>
+      <button @click="data.providers.push({name:'', url:'', model:'', key:''})" class="outline outline-secondary"> + 添加服务商</button>
+
+    </article>
+  </dialog>
+
+  <!-- 主界面：控制栏 -->
+  <div class="grid" style="margin-bottom: 1rem;">
+    <label>
+      当前服务商/模型:
+      <select v-model="data.settings.defaultProviderName">
+        <option v-for="p in data.providers" :value="p.name">{{ p.name }} ({{ p.model }})</option>
+      </select>
+    </label>
+    <label>
+      当前场景/角色:
+      <select v-model="data.settings.defaultRoleName">
+        <option v-for="r in data.roles" :value="r.name">{{ r.name }}</option>
+      </select>
+    </label>
+  </div>
+
+  <!-- 聊天窗口 -->
+  <div class="chat-box" id="chatBox">
+    <div v-for="msg in currentMessages" :class="['msg', msg.role]">
+      <div v-if="msg.role === 'user'">{{ msg.content }}</div>
+      <div v-else v-html="renderMD(msg.content)"></div>
+    </div>
+  </div>
+
+  <!-- 输入区 -->
+  <form @submit.prevent="sendMessage">
+    <fieldset role="group">
+      <input type="text" v-model="userInput" placeholder="输入消息..." :disabled="isGenerating">
+      <button type="submit" :aria-busy="isGenerating">发送</button>
+    </fieldset>
+  </form>
+
+  <script>
+    // 默认初始数据结构
+    const DEFAULT_DATA = {
+      settings: {
+        importQueue: "", // 导入队列文本
+        defaultProviderName: "DeepSeek",
+        defaultRoleName: "默认助手"
+      },
+      providers: [
+        { name: "DeepSeek", url: "https://api.deepseek.com/v1", model: "deepseek-chat", key: "" }
+      ],
+      roles: [
+        { name: "默认助手", prompt: "你是一个有用的AI助手。" },
+        { name: "翻译官", prompt: "你是一个精通多国语言的翻译官，请翻译用户的输入。" }
+      ],
+      history: [] // { roleName: "...", messages: [] }
+    };
+
+    PetiteVue.createApp({
+      // --- 核心状态 ---
+      data: JSON.parse(localStorage.getItem('mychat_pro_data')) || DEFAULT_DATA,
+      userInput: '',
+      isGenerating: false,
+      showSettings: false,
+      isImporting: false,
+      
+      // 导出选项状态
+      exportOpts: { settings: true, providers: true, roles: true, history: false },
+
+      // --- 计算属性 ---
+      get currentProvider() { 
+        return this.data.providers.find(p => p.name === this.data.settings.defaultProviderName) || this.data.providers[0]; 
+      },
+      get currentRole() { 
+        return this.data.roles.find(r => r.name === this.data.settings.defaultRoleName) || this.data.roles[0]; 
+      },
+      get currentMessages() {
+        if (!this.currentRole) return [];
+        let hist = this.data.history.find(h => h.roleName === this.currentRole.name);
+        if (!hist) {
+          hist = { roleName: this.currentRole.name, messages: [] };
+          this.data.history.push(hist);
+        }
+        return hist.messages;
+      },
+
+      // --- 初始化 ---
+      init() {
+        // 任何数据变动，立刻保存本地。确保“用户修改绝对优先”
+        this.$watch('data', () => {
+          localStorage.setItem('mychat_pro_data', JSON.stringify(this.data));
+        }, { deep: true });
+      },
+
+      renderMD(text) { return marked.parse(text || ''); },
+
+      // --- 核心：串行导入队列逻辑 ---
+      async runImportQueue() {
+        const urls = this.data.settings.importQueue.split('\n').map(u => u.trim()).filter(u => u);
+        if (urls.length === 0) return alert("导入队列为空！");
+        
+        this.isImporting = true;
+        let successCount = 0;
+
+        // 串行执行：必须等上一个 await 结束，才执行下一个
+        for (const url of urls) {
+          try {
+            console.log(`正在导入: ${url}`);
+            const res = await fetch(url);
+            const json = await res.json();
+            this.mergeData(json); // 后导入的会覆盖前面的
+            successCount++;
+          } catch (e) {
+            alert(`导入失败 [${url}]: \n${e.message}`);
+            break; // 遇到错误中断队列
+          }
+        }
+        
+        this.isImporting = false;
+        if (successCount > 0) alert(`成功串行导入 ${successCount} 个配置文件！`);
+      },
+
+      // --- 智能合并逻辑 (同名覆盖) ---
+      mergeData(importedData) {
+        // 1. 合并设置 (直接覆盖)
+        if (importedData.settings) {
+          this.data.settings = { ...this.data.settings, ...importedData.settings };
+        }
+        
+        // 2. 合并服务商 (按 name 覆盖，没有则追加)
+        if (importedData.providers) {
+          importedData.providers.forEach(newP => {
+            const idx = this.data.providers.findIndex(p => p.name === newP.name);
+            if (idx > -1) this.data.providers[idx] = { ...this.data.providers[idx], ...newP };
+            else this.data.providers.push(newP);
+          });
+        }
+
+        // 3. 合并角色 (按 name 覆盖)
+        if (importedData.roles) {
+          importedData.roles.forEach(newR => {
+            const idx = this.data.roles.findIndex(r => r.name === newR.name);
+            if (idx > -1) this.data.roles[idx] = { ...this.data.roles[idx], ...newR };
+            else this.data.roles.push(newR);
+          });
+        }
+
+        // 4. 合并历史记录 (按 roleName 覆盖)
+        if (importedData.history) {
+          importedData.history.forEach(newH => {
+            const idx = this.data.history.findIndex(h => h.roleName === newH.roleName);
+            if (idx > -1) this.data.history[idx] = newH;
+            else this.data.history.push(newH);
+          });
+        }
+      },
+
+      // --- 本地导入 (上传) ---
+      importFromLocal(event) {
+        const file = event.target.files[0];
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = (e) => {
+          try {
+            const json = JSON.parse(e.target.result);
+            this.mergeData(json); // 复用智能合并逻辑，后导入覆盖先导入
+            alert(`成功导入本地文件: ${file.name}`);
+          } catch (err) { 
+            alert("JSON 解析失败，请检查文件格式！"); 
+          } finally {
+            // 清空 input，允许重复上传同一个文件
+            event.target.value = '';
+          }
+        };
+        reader.readAsText(file);
+      },
+
+      // --- 选择性导出 (下载) ---
+      exportData() {
+        const exportPayload = {};
+        // 根据复选框决定导出哪些模块
+        if (this.exportOpts.settings) exportPayload.settings = this.data.settings;
+        if (this.exportOpts.providers) exportPayload.providers = this.data.providers;
+        if (this.exportOpts.roles) exportPayload.roles = this.data.roles;
+        if (this.exportOpts.history) exportPayload.history = this.data.history;
+
+        // 使用 Blob 处理大文件（比 data URI 更稳定，支持超大聊天记录）
+        const jsonString = JSON.stringify(exportPayload, null, 2);
+        const blob = new Blob([jsonString], { type: "application/json" });
+        const url = URL.createObjectURL(blob);
+        
+        const a = document.createElement('a');
+        a.href = url;
+        // 文件名自动带上当前日期
+        a.download = `mychat_backup_${new Date().toISOString().slice(0,10)}.json`;
+        document.body.appendChild(a);
+        a.click();
+        
+        // 清理内存
+        setTimeout(() => {
+          document.body.removeChild(a);
+          URL.revokeObjectURL(url);
+        }, 100);
+      },
+
+      // --- 发送消息 (流式) ---
+      async sendMessage() {
+        if (!this.userInput.trim() || this.isGenerating) return;
+        if (!this.currentProvider || !this.currentProvider.key) {
+          alert("请先在掌控中心配置 API Key！");
+          this.showSettings = true; return;
+        }
+
+        const userText = this.userInput;
+        this.userInput = '';
+        this.currentMessages.push({ role: 'user', content: userText });
+        
+        const aiMsg = { role: 'assistant', content: '' };
+        this.currentMessages.push(aiMsg);
+        this.isGenerating = true;
+
+        try {
+          const response = await fetch(`${this.currentProvider.url}/chat/completions`, {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+              'Authorization': `Bearer ${this.currentProvider.key}`
+            },
+            body: JSON.stringify({
+              model: this.currentProvider.model, // 使用该服务商配置的模型
+              messages: [
+                { role: "system", content: this.currentRole.prompt },
+                ...this.currentMessages.slice(0, -1).map(m => ({ role: m.role, content: m.content }))
+              ],
+              stream: true
+            })
+          });
+
+          const reader = response.body.getReader();
+          const decoder = new TextDecoder("utf-8");
+          while (true) {
+            const { done, value } = await reader.read();
+            if (done) break;
+            const chunk = decoder.decode(value, { stream: true });
+            const lines = chunk.split('\n').filter(line => line.trim() !== '');
+            for (const line of lines) {
+              if (line === 'data: [DONE]') break;
+              if (line.startsWith('data: ')) {
+                try {
+                  const data = JSON.parse(line.slice(6));
+                  if (data.choices[0].delta.content) {
+                    aiMsg.content += data.choices[0].delta.content;
+                    this.scrollToBottom();
+                  }
+                } catch (e) {}
+              }
+            }
+          }
+        } catch (error) {
+          aiMsg.content = `**请求失败:** ${error.message}`;
+        } finally {
+          this.isGenerating = false;
+          // 触发保存
+          localStorage.setItem('mychat_pro_data', JSON.stringify(this.data));
+        }
+      },
+
+      scrollToBottom() {
+        setTimeout(() => {
+          const box = document.getElementById('chatBox');
+          box.scrollTop = box.scrollHeight;
+        }, 50);
+      }
+    }).mount();
+  </script>
+</body>
+</html>

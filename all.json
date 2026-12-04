@@ -1,0 +1,30 @@
+{
+  "settings": {
+    "importQueue": "https://gitee.com/xxx/public.json",
+    "defaultProviderName": "DeepSeek",
+    "defaultRoleName": "默认助手"
+  },
+  "providers": [
+    {
+      "name": "DeepSeek",
+      "url": "https://api.deepseek.com/v1",
+      "model": "deepseek-chat",
+      "key": "sk-xxxxxx"
+    }
+  ],
+  "roles": [
+    {
+      "name": "默认助手",
+      "prompt": "你是一个有用的AI助手。"
+    }
+  ],
+  "history": [
+    {
+      "roleName": "默认助手",
+      "messages": [
+        { "role": "user", "content": "你好" },
+        { "role": "assistant", "content": "你好！有什么我可以帮你的吗？" }
+      ]
+    }
+  ]
+}
