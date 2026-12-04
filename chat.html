@@ -3,22 +3,19 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>极简掌控者 Chat Pro V1</title>
+  <title>极简掌控者 Chat Pro V2 (True Branching)</title>
   <link rel="stylesheet" href="https://cdn.staticfile.net/picocss/2.0.6/pico.min.css">
   <script src="https://cdn.staticfile.net/petite-vue/0.4.1/petite-vue.iife.js"></script>
   <script src="https://cdn.staticfile.net/marked/12.0.1/marked.min.js"></script>
   <style>
-    /* 响应式与基础样式优化 */
     :root { --pico-font-size: 100%; }
     body { transition: font-size 0.2s; }
-    
-    /* 导航栏与控制区适配移动端 */
     nav { flex-wrap: wrap; gap: 1rem; }
-    .controls-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 1rem; margin-bottom: 1rem; }
+    .controls-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 1rem; margin-bottom: 0.5rem; }
     
-    /* 聊天区域样式 */
+    /* 聊天区域 */
     .chat-box { 
-      height: calc(100vh - 320px); min-height: 300px; overflow-y: auto; 
+      height: calc(100vh - 380px); min-height: 300px; overflow-y: auto; 
       border: 1px solid #ddd; padding: 1rem; margin-bottom: 1rem; border-radius: 8px; 
       transition: font-size 0.2s;
     }
@@ -29,32 +26,34 @@
     .msg pre { background: #2d2d2d; color: #ccc; padding: 1rem; border-radius: 4px; overflow-x: auto; }
     .msg p:last-child { margin-bottom: 0; }
     
-    /* 消息 CRUD 操作区 */
+    /* 消息操作悬浮条 */
     .msg-actions { 
-      display: flex; gap: 0.5rem; justify-content: flex-end; margin-top: 0.3rem; 
+      display: flex; gap: 0.4rem; justify-content: flex-end; margin-top: 0.3rem; 
       opacity: 0.3; transition: opacity 0.2s; font-size: 0.85em;
     }
     .msg-wrapper:hover .msg-actions { opacity: 1; }
     .msg-actions button { padding: 0.1rem 0.5rem; font-size: 0.8em; width: auto; margin: 0; }
     
-    /* 编辑框样式 */
     .edit-area { width: 100%; min-height: 100px; margin-bottom: 0.5rem; font-family: inherit; }
-    
-    /* 掌控中心弹窗适配 */
     dialog article { max-width: 90vw; max-height: 90vh; overflow-y: auto; width: 1000px; }
     textarea.queue { font-family: monospace; white-space: pre; height: 100px; }
     
-    /* 分支标签样式 */
-    .branch-bar { display: flex; gap: 0.5rem; align-items: center; overflow-x: auto; padding-bottom: 0.5rem; margin-bottom: 0.5rem; border-bottom: 1px solid #eee; }
-    .branch-tab { padding: 0.2rem 0.8rem; border-radius: 15px; background: #eee; cursor: pointer; white-space: nowrap; font-size: 0.9em; }
-    .branch-tab.active { background: #0172ad; color: white; }
+    /* 顶层：项目栏 (原独立分支改名为项目/会话) */
+    .session-bar { display: flex; gap: 0.5rem; align-items: center; overflow-x: auto; padding-bottom: 0.4rem; margin-bottom: 0.4rem; }
+    .session-tab { padding: 0.2rem 0.7rem; border-radius: 6px; background: #e9ecef; cursor: pointer; white-space: nowrap; font-size: 0.85em; }
+    .session-tab.active { background: #495057; color: white; }
+
+    /* 真正分支栏 (基于当前上下文的时间线派生) */
+    .branch-bar { display: flex; gap: 0.5rem; align-items: center; overflow-x: auto; padding-bottom: 0.4rem; margin-bottom: 0.6rem; border-bottom: 1px dashed #ccc; }
+    .branch-tab { padding: 0.15rem 0.6rem; border-radius: 15px; background: #f1f3f5; cursor: pointer; white-space: nowrap; font-size: 0.8em; border: 1px solid #ced4da; }
+    .branch-tab.active { background: #0288d1; color: white; border-color: #0288d1; }
   </style>
 </head>
 <body class="container" v-scope @vue:mounted="init" :style="{ fontSize: data.settings.globalFontSize + 'px' }">
 
-  <!-- 顶部导航与全局控制 -->
+  <!-- 顶部导航 -->
   <nav>
-    <ul><li><strong>MyChat Pro V1</strong></li></ul>
+    <ul><li><strong>MyChat Pro V2 (True Branching)</strong></li></ul>
     <ul>
       <li>
         <small>全局字体:</small>
@@ -79,38 +78,30 @@
       </header>
       
       <div class="grid">
-        <!-- 左侧：导入队列 -->
         <div>
-          <h6>网络导入队列 (串行执行)</h6>
-          <textarea v-model="data.settings.importQueue" class="queue" placeholder="https://.../public.json&#10;https://.../private.json"></textarea>
+          <h6>网络导入队列</h6>
+          <textarea v-model="data.settings.importQueue" class="queue" placeholder="https://.../config.json"></textarea>
           <button @click="runImportQueue" :aria-busy="isImporting" class="secondary">执行队列导入</button>
         </div>
-
-        <!-- 右侧：本地文件导入 / 导出 -->
         <div>
           <h6>本地文件导入 / 导出</h6>
           <div class="grid" style="margin-bottom: 0.5rem;">
             <label><input type="checkbox" v-model="exportOpts.settings"> 基础设置</label>
             <label><input type="checkbox" v-model="exportOpts.providers"> 服务商/Key</label>
             <label><input type="checkbox" v-model="exportOpts.roles"> 角色预设</label>
-            <label><input type="checkbox" v-model="exportOpts.history"> 聊天记录</label>
+            <label><input type="checkbox" v-model="exportOpts.history"> 聊天历史</label>
           </div>
           <div class="grid">
-            <button @click="exportData" class="outline">⬇️ 下载选中内容</button>
-            <label for="file-upload" role="button" class="secondary outline" style="text-align: center; cursor: pointer; margin-bottom: 0;">
-              ⬆️ 上传本地配置
-            </label>
+            <button @click="exportData" class="outline">⬇️ 导出配置</button>
+            <label for="file-upload" role="button" class="secondary outline" style="text-align: center; cursor: pointer; margin-bottom: 0;">⬆️ 导入配置</label>
             <input id="file-upload" type="file" @change="importFromLocal" accept=".json" style="display: none;">
           </div>
         </div>
       </div>
-
       <hr>
-      
-      <!-- 服务商配置 -->
       <h6>服务商与模型配置</h6>
       <div v-for="(p, index) in data.providers" :key="index" class="grid" style="margin-bottom: 0.5rem;">
-        <input v-model="p.name" placeholder="名称 (如 DeepSeek)" @change="saveData">
+        <input v-model="p.name" placeholder="名称" @change="saveData">
         <input v-model="p.url" placeholder="Base URL" @change="saveData">
         <input v-model="p.model" placeholder="默认模型" @change="saveData">
         <input v-model="p.key" type="password" placeholder="API Key" @change="saveData">
@@ -120,7 +111,7 @@
     </article>
   </dialog>
 
-  <!-- 主界面：控制栏 -->
+  <!-- 模型与角色配置 -->
   <div class="controls-grid">
     <label>
       服务商/模型:
@@ -136,39 +127,56 @@
     </label>
   </div>
 
-  <!-- 分支控制区 -->
-  <div class="branch-bar" v-if="currentRoleHistory">
-    <small>对话分支:</small>
-    <div v-for="branch in currentRoleHistory.branches" 
-         :class="['branch-tab', { active: currentRoleHistory.activeBranchId === branch.id }]"
-         @click="switchBranch(branch.id)">
-      {{ branch.name }}
+  <!-- 1. 独立项目/会话控制区 (保留原有方案，更名为项目/Session) -->
+  <div class="session-bar" v-if="currentRoleRecord">
+    <small style="white-space: nowrap;">📁 项目列表:</small>
+    <div v-for="s in currentRoleRecord.sessions" 
+         :class="['session-tab', { active: currentRoleRecord.activeSessionId === s.id }]"
+         @click="switchSession(s.id)">
+      {{ s.name }}
     </div>
-    <button class="outline secondary" style="padding: 0.1rem 0.5rem; margin: 0; width: auto; border-radius: 15px;" @click="createBranch">+</button>
-    <button class="outline contrast" style="padding: 0.1rem 0.5rem; margin: 0; width: auto; border-radius: 15px;" @click="deleteCurrentBranch" v-if="currentRoleHistory.branches.length > 1">删除当前</button>
+    <button class="outline secondary" style="padding: 0.1rem 0.5rem; margin: 0; width: auto; font-size: 0.8em;" @click="createSession">+ 新项目</button>
+    <button class="outline contrast" style="padding: 0.1rem 0.5rem; margin: 0; width: auto; font-size: 0.8em;" @click="deleteCurrentSession" v-if="currentRoleRecord.sessions.length > 1">删除项目</button>
+  </div>
+
+  <!-- 2. 真正的时间线分支控制区 (每个项目内的平行分支) -->
+  <div class="branch-bar" v-if="currentSession">
+    <small style="white-space: nowrap;">🌿 时间线分支:</small>
+    <div v-for="b in currentSession.branches" 
+         :class="['branch-tab', { active: currentSession.activeBranchId === b.id }]"
+         @click="switchBranch(b.id)">
+      {{ b.name }}
+    </div>
+    <button class="outline contrast" style="padding: 0.1rem 0.4rem; margin: 0; width: auto; border-radius: 15px; font-size: 0.75em;" @click="deleteCurrentBranch" v-if="currentSession.branches.length > 1" title="删除当前分支">✕ 删分支</button>
   </div>
 
   <!-- 聊天窗口 -->
   <div class="chat-box" id="chatBox" :style="{ fontSize: data.settings.chatFontSize + 'px' }">
+    <div v-if="currentMessages.length === 0" style="color: #888; text-align: center; margin-top: 2rem;">
+      <small>暂无对话。发送一条消息开启新的时间线，或通过下方输入框开始。</small>
+    </div>
+
     <div v-for="(msg, index) in currentMessages" :key="index" class="msg-wrapper">
-      
-      <!-- 正常显示模式 -->
+      <!-- 正常消息 -->
       <div v-if="editingMsgIndex !== index" :class="['msg', msg.role]">
         <div v-if="msg.role === 'user'">{{ msg.content }}</div>
         <div v-else v-html="renderMD(msg.content)"></div>
       </div>
       
-      <!-- 编辑模式 -->
+      <!-- 消息编辑模式 -->
       <div v-else :class="['msg', msg.role]">
         <textarea v-model="editContent" class="edit-area"></textarea>
-        <div style="text-align: right;">
-          <button class="secondary outline" style="width: auto; padding: 0.2rem 1rem; margin-right: 0.5rem;" @click="cancelEdit">取消</button>
-          <button style="width: auto; padding: 0.2rem 1rem;" @click="saveEdit(index)">保存</button>
+        <div style="display: flex; gap: 0.5rem; justify-content: flex-end; flex-wrap: wrap;">
+          <button class="secondary outline" style="width: auto; padding: 0.2rem 0.6rem; font-size: 0.8em;" @click="cancelEdit">取消</button>
+          <button class="outline" style="width: auto; padding: 0.2rem 0.6rem; font-size: 0.8em;" @click="saveEditDirect(index)" title="仅原地修改此消息内容">直接保存(原分支)</button>
+          <button style="width: auto; padding: 0.2rem 0.6rem; font-size: 0.8em;" @click="saveAsNewBranch(index, false)" title="保留原对话，从这里创建一条新分支">🌿 分叉为新分支</button>
+          <button v-if="msg.role === 'user'" style="width: auto; padding: 0.2rem 0.6rem; font-size: 0.8em; background: #0288d1;" @click="saveAsNewBranch(index, true)" title="分叉成新分支，并让AI重新回答">🌿 分叉并重新提问</button>
         </div>
       </div>
 
-      <!-- 消息操作按钮 (悬浮显示) -->
+      <!-- 消息操作悬浮条 (允许从任意节点分支出去) -->
       <div class="msg-actions" v-if="editingMsgIndex !== index && !isGenerating">
+        <button class="outline" @click="forkFromMessage(index)" title="复制截取到当前消息，开辟一条新分支">🌿 从此处派生分支</button>
         <button class="secondary outline" @click="startEdit(index, msg.content)">编辑</button>
         <button class="contrast outline" @click="deleteMsg(index)">删除</button>
       </div>
@@ -176,9 +184,9 @@
   </div>
 
   <!-- 输入区 -->
-  <form @submit.prevent="sendMessage">
+  <form @submit.prevent="sendMessage()">
     <fieldset role="group">
-      <input type="text" v-model="userInput" placeholder="输入消息... (Ctrl+F5 彻底清空所有数据)" :disabled="isGenerating">
+      <input type="text" v-model="userInput" placeholder="输入消息... (可直接发送，或在上面任意消息处派生分支)" :disabled="isGenerating">
       <button type="submit" :aria-busy="isGenerating">发送</button>
     </fieldset>
   </form>
@@ -198,80 +206,93 @@
       roles: [
         { name: "默认助手", prompt: "你是一个有用的AI助手。" }
       ],
-      history: [] 
-      // V1 历史记录结构: { roleName: "...", activeBranchId: 1, branches: [ { id: 1, name: "分支1", messages: [] } ] }
+      history: []
     };
 
     PetiteVue.createApp({
-      // 赋予初始结构，防止初次渲染时找不到 data.providers 报错
-      data: JSON.parse(JSON.stringify(DEFAULT_DATA)), 
+      data: JSON.parse(JSON.stringify(DEFAULT_DATA)),
       userInput: '',
       isGenerating: false,
       showSettings: false,
       isImporting: false,
-      exportOpts: { settings: true, providers: true, roles: true, history: false },
+      exportOpts: { settings: true, providers: true, roles: true, history: true },
       
-      // CRUD 状态
       editingMsgIndex: -1,
       editContent: "",
 
-      // --- 计算属性 ---
+      // --- 计算属性：层级导航 (Role -> Session -> Branch -> Messages) ---
       get currentProvider() { 
         return this.data.providers.find(p => p.name === this.data.settings.defaultProviderName) || this.data.providers[0]; 
       },
       get currentRole() { 
         return this.data.roles.find(r => r.name === this.data.settings.defaultRoleName) || this.data.roles[0]; 
       },
-      get currentRoleHistory() {
+      get currentRoleRecord() {
         if (!this.currentRole) return null;
-        let hist = this.data.history.find(h => h.roleName === this.currentRole.name);
-        if (!hist) {
-          // 初始化新角色的历史记录结构
-          hist = { 
-            roleName: this.currentRole.name, 
-            activeBranchId: Date.now(),
-            branches: [{ id: Date.now(), name: "默认分支", messages: [] }] 
+        let record = this.data.history.find(h => h.roleName === this.currentRole.name);
+        if (!record) {
+          const sid = Date.now();
+          const bid = sid + 1;
+          record = {
+            roleName: this.currentRole.name,
+            activeSessionId: sid,
+            sessions: [{
+              id: sid,
+              name: "默认项目 1",
+              activeBranchId: bid,
+              branches: [{ id: bid, name: "主时间线", messages: [] }]
+            }]
           };
-          this.data.history.push(hist);
+          this.data.history.push(record);
           this.saveData();
         }
-        return hist;
+        return record;
+      },
+      get currentSession() {
+        if (!this.currentRoleRecord) return null;
+        return this.currentRoleRecord.sessions.find(s => s.id === this.currentRoleRecord.activeSessionId) || this.currentRoleRecord.sessions[0];
+      },
+      get currentBranch() {
+        if (!this.currentSession) return null;
+        return this.currentSession.branches.find(b => b.id === this.currentSession.activeBranchId) || this.currentSession.branches[0];
       },
       get currentMessages() {
-        if (!this.currentRoleHistory) return [];
-        const branch = this.currentRoleHistory.branches.find(b => b.id === this.currentRoleHistory.activeBranchId);
-        return branch ? branch.messages : [];
+        return this.currentBranch ? this.currentBranch.messages : [];
       },
 
-      // --- 初始化与数据迁移 ---
+      // --- 初始化与平滑数据迁移 ---
       init() {
-        // 1. 监听 Ctrl+F5 彻底清空数据
         window.addEventListener('keydown', (e) => {
           if (e.ctrlKey && e.key === 'F5') {
-            e.preventDefault(); // 阻止默认刷新，确保清理完成
-            if(confirm("警告：Ctrl+F5 将彻底清空所有本地配置和聊天记录！确定吗？")) {
+            e.preventDefault();
+            if(confirm("警告：Ctrl+F5 将彻底重置并清空所有数据！确定吗？")) {
               localStorage.removeItem('mychat_pro_data');
-              location.reload(); // 手动刷新
+              location.reload();
             }
           }
         });
 
-        // 2. 加载数据并进行 V0 到 V1 的平滑迁移
         let localData = JSON.parse(localStorage.getItem('mychat_pro_data'));
         if (!localData) {
           localData = JSON.parse(JSON.stringify(DEFAULT_DATA));
         } else {
-          // 补充 V1 新增的设置字段
-          if (!localData.settings.globalFontSize) localData.settings.globalFontSize = 16;
-          if (!localData.settings.chatFontSize) localData.settings.chatFontSize = 16;
-          
-          // 迁移历史记录结构 (V0 -> V1 分支结构)
+          // 数据结构平滑迁移：将旧的单层 branches 升级为 sessions + 真实 branches 体系
           localData.history.forEach(h => {
-            if (h.messages && !h.branches) {
-              const branchId = Date.now() + Math.floor(Math.random()*1000);
-              h.branches = [{ id: branchId, name: "默认分支", messages: h.messages }];
-              h.activeBranchId = branchId;
-              delete h.messages; // 删除旧结构
+            if (h.branches && !h.sessions) {
+              const oldBranches = h.branches;
+              h.sessions = oldBranches.map((ob, idx) => ({
+                id: ob.id || (Date.now() + idx),
+                name: ob.name.replace('分支', '项目'),
+                activeBranchId: ob.id || (Date.now() + idx),
+                branches: [{
+                  id: ob.id || (Date.now() + idx),
+                  name: "主时间线",
+                  messages: ob.messages || []
+                }]
+              }));
+              h.activeSessionId = h.sessions[0]?.id || Date.now();
+              delete h.branches;
+              delete h.activeBranchId;
             }
           });
         }
@@ -279,45 +300,73 @@
         this.scrollToBottom();
       },
 
-      // --- 核心：显式保存数据 (替代 $watch) ---
       saveData() {
         localStorage.setItem('mychat_pro_data', JSON.stringify(this.data));
       },
 
-      // --- 字体缩放 ---
-      changeFontSize(type, delta) {
-        if (type === 'global') {
-          this.data.settings.globalFontSize = Math.max(12, Math.min(24, this.data.settings.globalFontSize + delta * 2));
-        } else {
-          this.data.settings.chatFontSize = Math.max(12, Math.min(30, this.data.settings.chatFontSize + delta * 2));
-        }
+      // --- 1. 独立项目/会话管理 (原方案保留) ---
+      createSession() {
+        const sid = Date.now();
+        const bid = sid + 1;
+        const newSession = {
+          id: sid,
+          name: `项目 ${this.currentRoleRecord.sessions.length + 1}`,
+          activeBranchId: bid,
+          branches: [{ id: bid, name: "主时间线", messages: [] }]
+        };
+        this.currentRoleRecord.sessions.push(newSession);
+        this.currentRoleRecord.activeSessionId = sid;
         this.saveData();
       },
-
-      // --- 分支管理 ---
-      createBranch() {
-        const newId = Date.now();
-        const newName = `分支 ${this.currentRoleHistory.branches.length + 1}`;
-        this.currentRoleHistory.branches.push({ id: newId, name: newName, messages: [] });
-        this.currentRoleHistory.activeBranchId = newId;
-        this.saveData();
-      },
-      switchBranch(id) {
-        this.currentRoleHistory.activeBranchId = id;
+      switchSession(sid) {
+        this.currentRoleRecord.activeSessionId = sid;
+        this.cancelEdit();
         this.saveData();
         this.scrollToBottom();
       },
-      deleteCurrentBranch() {
-        if(confirm("确定删除当前对话分支吗？")) {
-          const branches = this.currentRoleHistory.branches;
-          const idx = branches.findIndex(b => b.id === this.currentRoleHistory.activeBranchId);
-          branches.splice(idx, 1);
-          this.currentRoleHistory.activeBranchId = branches[0].id;
+      deleteCurrentSession() {
+        if (confirm("确定要删除整个独立项目吗？项目内的所有分支都会被清除。")) {
+          const sessions = this.currentRoleRecord.sessions;
+          const idx = sessions.findIndex(s => s.id === this.currentRoleRecord.activeSessionId);
+          sessions.splice(idx, 1);
+          this.currentRoleRecord.activeSessionId = sessions[0].id;
           this.saveData();
         }
       },
 
-      // --- 消息 CRUD (删改查) ---
+      // --- 2. 真正的分支管理 (从任意流分出分支) ---
+      switchBranch(bid) {
+        this.currentSession.activeBranchId = bid;
+        this.cancelEdit();
+        this.saveData();
+        this.scrollToBottom();
+      },
+      deleteCurrentBranch() {
+        if (confirm("确定删除当前这条时间线分支吗？")) {
+          const branches = this.currentSession.branches;
+          const idx = branches.findIndex(b => b.id === this.currentSession.activeBranchId);
+          branches.splice(idx, 1);
+          this.currentSession.activeBranchId = branches[0].id;
+          this.saveData();
+        }
+      },
+
+      // 从任意消息节点派生出新分支
+      forkFromMessage(index) {
+        const subMessages = JSON.parse(JSON.stringify(this.currentMessages.slice(0, index + 1)));
+        const newBid = Date.now();
+        const newBranchName = `分支 (分自#${index + 1})`;
+        this.currentSession.branches.push({
+          id: newBid,
+          name: newBranchName,
+          messages: subMessages
+        });
+        this.currentSession.activeBranchId = newBid;
+        this.saveData();
+        this.scrollToBottom();
+      },
+
+      // --- 3. 消息编辑与修改历史自动分叉逻辑 ---
       startEdit(index, content) {
         this.editingMsgIndex = index;
         this.editContent = content;
@@ -326,10 +375,40 @@
         this.editingMsgIndex = -1;
         this.editContent = "";
       },
-      saveEdit(index) {
+      // 直接原地修改 (覆盖原分支)
+      saveEditDirect(index) {
         this.currentMessages[index].content = this.editContent;
-        this.editingMsgIndex = -1;
+        this.cancelEdit();
         this.saveData();
+      },
+      // 核心：修改历史时自动创建新分支 (不污染原时间线)
+      async saveAsNewBranch(index, triggerRegenerate = false) {
+        const newBid = Date.now();
+        const isUser = this.currentMessages[index].role === 'user';
+        const newBranchName = `分支 (改自#${index + 1})`;
+
+        // 截取 0 到 index-1，加上当前修改后的内容
+        const clonedMessages = JSON.parse(JSON.stringify(this.currentMessages.slice(0, index)));
+        clonedMessages.push({
+          role: this.currentMessages[index].role,
+          content: this.editContent
+        });
+
+        this.currentSession.branches.push({
+          id: newBid,
+          name: newBranchName,
+          messages: clonedMessages
+        });
+        // 激活新分支
+        this.currentSession.activeBranchId = newBid;
+        this.cancelEdit();
+        this.saveData();
+        this.scrollToBottom();
+
+        // 如果是修改用户消息并要求重新生成，直接调用接口
+        if (triggerRegenerate && isUser) {
+          await this.triggerAiStream();
+        }
       },
       deleteMsg(index) {
         if(confirm("确定删除这条消息吗？")) {
@@ -338,85 +417,7 @@
         }
       },
 
-      renderMD(text) { return marked.parse(text || ''); },
-
-      // --- 导入导出逻辑 (复用并加入 saveData) ---
-      async runImportQueue() {
-        const urls = this.data.settings.importQueue.split('\n').map(u => u.trim()).filter(u => u);
-        if (urls.length === 0) return alert("导入队列为空！");
-        this.isImporting = true;
-        let successCount = 0;
-        for (const url of urls) {
-          try {
-            const res = await fetch(url);
-            const json = await res.json();
-            this.mergeData(json);
-            successCount++;
-          } catch (e) {
-            alert(`导入失败 [${url}]: \n${e.message}`); break;
-          }
-        }
-        this.isImporting = false;
-        if (successCount > 0) { alert(`成功串行导入 ${successCount} 个配置！`); this.saveData(); }
-      },
-
-      importFromLocal(event) {
-        const file = event.target.files[0];
-        if (!file) return;
-        const reader = new FileReader();
-        reader.onload = (e) => {
-          try {
-            this.mergeData(JSON.parse(e.target.result));
-            this.saveData();
-            alert(`成功导入本地文件: ${file.name}`);
-          } catch (err) { alert("JSON 解析失败！"); }
-          finally { event.target.value = ''; }
-        };
-        reader.readAsText(file);
-      },
-
-      mergeData(importedData) {
-        if (importedData.settings) this.data.settings = { ...this.data.settings, ...importedData.settings };
-        if (importedData.providers) {
-          importedData.providers.forEach(newP => {
-            const idx = this.data.providers.findIndex(p => p.name === newP.name);
-            if (idx > -1) this.data.providers[idx] = { ...this.data.providers[idx], ...newP };
-            else this.data.providers.push(newP);
-          });
-        }
-        if (importedData.roles) {
-          importedData.roles.forEach(newR => {
-            const idx = this.data.roles.findIndex(r => r.name === newR.name);
-            if (idx > -1) this.data.roles[idx] = { ...this.data.roles[idx], ...newR };
-            else this.data.roles.push(newR);
-          });
-        }
-        if (importedData.history) {
-          importedData.history.forEach(newH => {
-            const idx = this.data.history.findIndex(h => h.roleName === newH.roleName);
-            if (idx > -1) this.data.history[idx] = newH;
-            else this.data.history.push(newH);
-          });
-        }
-      },
-
-      exportData() {
-        const exportPayload = {};
-        if (this.exportOpts.settings) exportPayload.settings = this.data.settings;
-        if (this.exportOpts.providers) exportPayload.providers = this.data.providers;
-        if (this.exportOpts.roles) exportPayload.roles = this.data.roles;
-        if (this.exportOpts.history) exportPayload.history = this.data.history;
-
-        const blob = new Blob([JSON.stringify(exportPayload, null, 2)], { type: "application/json" });
-        const url = URL.createObjectURL(blob);
-        const a = document.createElement('a');
-        a.href = url;
-        a.download = `mychat_v1_${new Date().toISOString().slice(0,10)}.json`;
-        document.body.appendChild(a); a.click();
-        setTimeout(() => { document.body.removeChild(a); URL.revokeObjectURL(url); }, 100);
-      },
-
-      // --- 发送消息 ---
+      // --- 发送消息与流式调用 ---
       async sendMessage() {
         if (!this.userInput.trim() || this.isGenerating) return;
         if (!this.currentProvider || !this.currentProvider.key) {
@@ -428,7 +429,11 @@
         this.currentMessages.push({ role: 'user', content: userText });
         this.saveData();
         this.scrollToBottom();
-        
+
+        await this.triggerAiStream();
+      },
+
+      async triggerAiStream() {
         const aiMsg = { role: 'assistant', content: '' };
         this.currentMessages.push(aiMsg);
         this.isGenerating = true;
@@ -447,6 +452,8 @@
             })
           });
 
+          if (!response.ok) throw new Error(`HTTP ${response.status}: ${await response.text()}`);
+
           const reader = response.body.getReader();
           const decoder = new TextDecoder("utf-8");
           while (true) {
@@ -459,8 +466,7 @@
               if (line.startsWith('data: ')) {
                 try {
                   const data = JSON.parse(line.slice(6));
-                  // 增加 delta 存在的判断防止报错，并通过响应式数组的引用去修改，触发视图更新
-                  if (data.choices[0].delta && data.choices[0].delta.content) {
+                  if (data.choices && data.choices[0].delta && data.choices[0].delta.content) {
                     this.currentMessages[this.currentMessages.length - 1].content += data.choices[0].delta.content;
                     this.scrollToBottom();
                   }
@@ -472,15 +478,92 @@
           this.currentMessages[this.currentMessages.length - 1].content = `**请求失败:** ${error.message}`;
         } finally {
           this.isGenerating = false;
-          this.saveData(); // 流式输出结束后保存
+          this.saveData();
         }
       },
 
+      // --- 辅助工具 ---
+      changeFontSize(type, delta) {
+        if (type === 'global') {
+          this.data.settings.globalFontSize = Math.max(12, Math.min(24, this.data.settings.globalFontSize + delta * 2));
+        } else {
+          this.data.settings.chatFontSize = Math.max(12, Math.min(30, this.data.settings.chatFontSize + delta * 2));
+        }
+        this.saveData();
+      },
+      renderMD(text) { return marked.parse(text || ''); },
       scrollToBottom() {
         setTimeout(() => {
           const box = document.getElementById('chatBox');
           if(box) box.scrollTop = box.scrollHeight;
         }, 50);
+      },
+
+      // --- 导入导出逻辑 ---
+      async runImportQueue() {
+        const urls = this.data.settings.importQueue.split('\n').map(u => u.trim()).filter(u => u);
+        if (urls.length === 0) return alert("导入队列为空！");
+        this.isImporting = true;
+        let count = 0;
+        for (const url of urls) {
+          try {
+            const res = await fetch(url);
+            const json = await res.json();
+            this.mergeData(json);
+            count++;
+          } catch (e) {
+            alert(`导入失败 [${url}]: ${e.message}`); break;
+          }
+        }
+        this.isImporting = false;
+        if (count > 0) { alert(`成功导入 ${count} 个配置！`); this.saveData(); }
+      },
+      importFromLocal(event) {
+        const file = event.target.files[0];
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = (e) => {
+          try {
+            this.mergeData(JSON.parse(e.target.result));
+            this.saveData();
+            alert(`成功导入: ${file.name}`);
+          } catch (err) { alert("JSON 解析失败！"); }
+          finally { event.target.value = ''; }
+        };
+        reader.readAsText(file);
+      },
+      mergeData(importedData) {
+        if (importedData.settings) this.data.settings = { ...this.data.settings, ...importedData.settings };
+        if (importedData.providers) {
+          importedData.providers.forEach(newP => {
+            const idx = this.data.providers.findIndex(p => p.name === newP.name);
+            if (idx > -1) this.data.providers[idx] = { ...this.data.providers[idx], ...newP };
+            else this.data.providers.push(newP);
+          });
+        }
+        if (importedData.roles) {
+          importedData.roles.forEach(newR => {
+            const idx = this.data.roles.findIndex(r => r.name === newR.name);
+            if (idx > -1) this.data.roles[idx] = { ...this.data.roles[idx], ...newR };
+            else this.data.roles.push(newR);
+          });
+        }
+        if (importedData.history) this.data.history = importedData.history;
+      },
+      exportData() {
+        const payload = {};
+        if (this.exportOpts.settings) payload.settings = this.data.settings;
+        if (this.exportOpts.providers) payload.providers = this.data.providers;
+        if (this.exportOpts.roles) payload.roles = this.data.roles;
+        if (this.exportOpts.history) payload.history = this.data.history;
+
+        const blob = new Blob([JSON.stringify(payload, null, 2)], { type: "application/json" });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `mychat_v2_${new Date().toISOString().slice(0,10)}.json`;
+        document.body.appendChild(a); a.click();
+        setTimeout(() => { document.body.removeChild(a); URL.revokeObjectURL(url); }, 100);
       }
     }).mount();
   </script>
