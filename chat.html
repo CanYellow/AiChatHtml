@@ -59,6 +59,11 @@
     }
     .context-bar select, .context-bar input { margin-bottom: 0; width: auto; height: 32px; padding: 0.2rem 0.5rem; font-size: 0.85rem; display: inline-block; }
     .context-badge { background: #e0f2f1; color: #00796b; padding: 0.1rem 0.5rem; border-radius: 4px; font-weight: bold; }
+
+    /* 附件预览区 */
+    .attachments-preview { display: flex; gap: 0.5rem; flex-wrap: wrap; margin-bottom: 0.5rem; }
+    .attachment-tag { background: #e3f2fd; border: 1px solid #90caf9; padding: 0.2rem 0.5rem; border-radius: 4px; font-size: 0.8em; display: flex; align-items: center; gap: 0.3rem; }
+    .attachment-tag button { background: none; border: none; color: #d32f2f; padding: 0; margin: 0; cursor: pointer; font-weight: bold; line-height: 1; }
   </style>
 </head>
 <body class="container" v-scope @vue:mounted="init" :style="{ fontSize: data.settings.globalFontSize + 'px' }">
@@ -145,6 +150,10 @@
             <input type="number" min="1" max="50" v-model.number="data.settings.defaultContextConfig.roleCount" @change="saveData">
           </label>
         </template>
+        <label>
+          默认附件大小限制 (MB):
+          <input type="number" min="1" max="100" v-model.number="data.settings.defaultContextConfig.fileSizeLimit" @change="saveData">
+        </label>
       </div>
 
       <hr>
@@ -262,7 +271,7 @@
       <!-- 消息气泡 -->
       <div v-if="editingMsgIndex !== index" :class="['msg', msg.role, { 'in-context': isMessageInCalculatedContext(msg.id, index) }]">
         <div v-if="isMessageInCalculatedContext(msg.id, index)" class="context-tag">⚡ 已挂载入上下文</div>
-        <div v-if="msg.role === 'user'">{{ msg.content }}</div>
+        <div v-if="msg.role === 'user'" style="white-space: pre-wrap;">{{ msg.content }}</div>
         <div v-else v-html="renderMD(msg.content)"></div>
       </div>
       
@@ -317,14 +326,27 @@
       <button class="outline secondary" style="padding: 0.1rem 0.4rem; font-size: 0.75em; margin:0;" @click="clearManualContext">清空</button>
     </template>
 
+    <span>附件限制(MB):</span>
+    <input type="number" min="1" max="100" style="width: 70px;" v-model.number="currentContextConfig.fileSizeLimit" @change="saveData">
+
     <div class="context-badge">
       预计携带 {{ calculatedContextList.length }} 条历史
+    </div>
+  </div>
+
+  <!-- 附件预览区 -->
+  <div v-if="pendingAttachments.length > 0" class="attachments-preview">
+    <div v-for="(file, idx) in pendingAttachments" :key="idx" class="attachment-tag">
+      📎 {{ file.name }}
+      <button @click="removeAttachment(idx)" title="移除附件">×</button>
     </div>
   </div>
 
   <!-- 输入区 -->
   <form @submit.prevent="sendMessage()">
     <fieldset role="group">
+      <input type="file" id="file-upload-input" multiple @change="handleFileSelect" style="display: none;">
+      <label for="file-upload-input" role="button" class="secondary outline" style="width: auto; padding: 0.5rem 1rem; cursor: pointer;" title="上传附件">📎</label>
       <input type="text" v-model="userInput" placeholder="输入消息... 上下文策略将自动延续至下一次对话" :disabled="isGenerating">
       <button type="submit" :aria-busy="isGenerating">发送</button>
     </fieldset>
@@ -348,7 +370,8 @@
           recentCount: 6,         // 默认带最近 6 条 (3轮问答)
           targetRole: "user",     // recent_role 时的目标角色
           roleCount: 3,           // 目标角色最近抽取次数
-          manualSelectedIds: []   // 手动勾选的消息 ID 列表
+          manualSelectedIds: [],  // 手动勾选的消息 ID 列表
+          fileSizeLimit: 5        // 默认附件大小限制 (MB)
         }
       },
       providers: [
@@ -367,6 +390,7 @@
       isGenerating: false,
       showSettings: false,
       isImporting: false,
+      pendingAttachments: [],
       
       // 细粒度导出选项
       exportOpts: { 
@@ -428,6 +452,9 @@
         // 自动给旧分支注入延续配置
         if (!b.contextConfig) {
           b.contextConfig = JSON.parse(JSON.stringify(this.data.settings.defaultContextConfig));
+        }
+        if (b.contextConfig.fileSizeLimit === undefined) {
+          b.contextConfig.fileSizeLimit = this.data.settings.defaultContextConfig.fileSizeLimit || 5;
         }
         return b;
       },
@@ -518,6 +545,9 @@
           if (!localData.settings.defaultContextConfig) {
             localData.settings.defaultContextConfig = JSON.parse(JSON.stringify(DEFAULT_DATA.settings.defaultContextConfig));
           }
+          if (localData.settings.defaultContextConfig.fileSizeLimit === undefined) {
+            localData.settings.defaultContextConfig.fileSizeLimit = 5;
+          }
           // 深度兼容：补齐 sessions, branches, 及每条消息的唯一 id
           (localData.history || []).forEach(h => {
             if (h.branches && !h.sessions) {
@@ -545,6 +575,9 @@
               (s.branches || []).forEach(b => {
                 if (!b.contextConfig) {
                   b.contextConfig = JSON.parse(JSON.stringify(localData.settings.defaultContextConfig));
+                }
+                if (b.contextConfig.fileSizeLimit === undefined) {
+                  b.contextConfig.fileSizeLimit = localData.settings.defaultContextConfig.fileSizeLimit || 5;
                 }
                 (b.messages || []).forEach((m, i) => {
                   if (!m.id) m.id = 'msg_' + Date.now() + '_' + i + '_' + Math.random().toString(36).substr(2, 4);
@@ -767,16 +800,51 @@
         }
       },
 
+      // --- 附件处理 ---
+      handleFileSelect(event) {
+        const files = event.target.files;
+        const limitMB = this.currentContextConfig.fileSizeLimit || 5;
+        const limitBytes = limitMB * 1024 * 1024;
+
+        for (let file of files) {
+          if (file.size > limitBytes) {
+            alert(`文件 ${file.name} 超过大小限制 (${limitMB}MB)`);
+            continue;
+          }
+          const reader = new FileReader();
+          reader.onload = (e) => {
+            const content = e.target.result;
+            // 简单判断是否包含二进制空字符
+            if (/\x00/.test(content)) {
+              this.pendingAttachments.push({ name: file.name, content: "[二进制文件，无法提取文本内容]" });
+            } else {
+              this.pendingAttachments.push({ name: file.name, content: content });
+            }
+          };
+          reader.readAsText(file);
+        }
+        event.target.value = '';
+      },
+      removeAttachment(idx) {
+        this.pendingAttachments.splice(idx, 1);
+      },
+
       // --- 发送消息与流式调用 ---
       async sendMessage() {
-        if (!this.userInput.trim() || this.isGenerating) return;
+        if ((!this.userInput.trim() && this.pendingAttachments.length === 0) || this.isGenerating) return;
         if (!this.currentProvider || !this.currentProvider.key) {
           alert("请先在掌控中心配置 API Key！"); this.showSettings = true; return;
         }
 
-        const userText = this.userInput;
+        let finalInput = this.userInput;
+        if (this.pendingAttachments.length > 0) {
+          const attachmentText = this.pendingAttachments.map(f => `【附件: ${f.name}】\n${f.content}`).join('\n\n');
+          finalInput = attachmentText + (finalInput ? '\n\n' + finalInput : '');
+          this.pendingAttachments = [];
+        }
+
         this.userInput = '';
-        const userMsg = { id: 'msg_' + Date.now(), role: 'user', content: userText };
+        const userMsg = { id: 'msg_' + Date.now(), role: 'user', content: finalInput };
         this.currentMessages.push(userMsg);
         
         // 如果是手动多选模式，新发送的用户消息自动加入上下文
