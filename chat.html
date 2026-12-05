@@ -346,7 +346,7 @@
   <form @submit.prevent="sendMessage()">
     <fieldset role="group">
       <input type="file" id="file-upload-input" multiple @change="handleFileSelect" style="display: none;">
-      <label for="file-upload-input" role="button" class="secondary outline" style="width: auto; padding: 0.5rem 1rem; cursor: pointer;" title="上传附件">📎</label>
+      <label for="file-upload-input" role="button" class="secondary outline" style="width: auto; cursor: pointer; margin-bottom: 0; display: flex; align-items: center; justify-content: center;" title="上传附件">📎</label>
       <input type="text" v-model="userInput" placeholder="输入消息... 上下文策略将自动延续至下一次对话" :disabled="isGenerating">
       <button type="submit" :aria-busy="isGenerating">发送</button>
     </fieldset>
