@@ -66,7 +66,7 @@
     .attachment-tag button { background: none; border: none; color: #d32f2f; padding: 0; margin: 0; cursor: pointer; font-weight: bold; line-height: 1; }
     
     /* 聊天输入框 */
-    .chat-input-area { width: 100%; min-height: 60px; max-height: 300px; resize: none; overflow-y: auto; margin-bottom: 1rem; }
+    .chat-input-area { width: 100%; min-height: 60px; max-height: 300px; resize: none; overflow-y: auto; margin-bottom: 1rem; transition: font-size 0.2s; }
   </style>
 </head>
 <body class="container" v-scope @vue:mounted="init" :style="{ fontSize: data.settings.globalFontSize + 'px' }">
@@ -361,6 +361,7 @@
       :disabled="isGenerating"
       @keydown="handleKeydown"
       @input="autoResize"
+      :style="{ fontSize: data.settings.chatFontSize + 'px' }"
     ></textarea>
   </div>
 
