@@ -64,6 +64,9 @@
     .attachments-preview { display: flex; gap: 0.5rem; flex-wrap: wrap; margin-bottom: 0.5rem; }
     .attachment-tag { background: #e3f2fd; border: 1px solid #90caf9; padding: 0.2rem 0.5rem; border-radius: 4px; font-size: 0.8em; display: flex; align-items: center; gap: 0.3rem; }
     .attachment-tag button { background: none; border: none; color: #d32f2f; padding: 0; margin: 0; cursor: pointer; font-weight: bold; line-height: 1; }
+    
+    /* 聊天输入框 */
+    .chat-input-area { width: 100%; min-height: 60px; max-height: 300px; resize: none; overflow-y: auto; margin-bottom: 1rem; }
   </style>
 </head>
 <body class="container" v-scope @vue:mounted="init" :style="{ fontSize: data.settings.globalFontSize + 'px' }">
@@ -295,7 +298,7 @@
     </div>
   </div>
 
-  <!-- 3. 上下文掌控栏 (即时调节、状态自然延续) -->
+  <!-- 3. 上下文掌控栏 & 操作按钮 -->
   <div class="context-bar" v-if="currentBranch">
     <strong style="color: #00796b;">🧠 上下文模式:</strong>
     <select v-model="currentContextConfig.mode" @change="saveData">
@@ -332,6 +335,13 @@
     <div class="context-badge">
       预计携带 {{ calculatedContextList.length }} 条历史
     </div>
+
+    <!-- 附件与发送按钮 -->
+    <div style="margin-left: auto; display: flex; gap: 0.5rem; align-items: center;">
+      <input type="file" id="file-upload-input" multiple @change="handleFileSelect" style="display: none;">
+      <label for="file-upload-input" role="button" class="secondary outline" style="margin-bottom: 0; padding: 0.3rem 0.8rem; font-size: 0.85rem;" title="上传附件">📎 附件</label>
+      <button @click="sendMessage" :aria-busy="isGenerating" style="margin-bottom: 0; padding: 0.3rem 1rem; font-size: 0.85rem;">发送 (Shift+Enter)</button>
+    </div>
   </div>
 
   <!-- 附件预览区 -->
@@ -342,15 +352,17 @@
     </div>
   </div>
 
-  <!-- 输入区 -->
-  <form @submit.prevent="sendMessage()">
-    <fieldset role="group">
-      <input type="file" id="file-upload-input" multiple @change="handleFileSelect" style="display: none;">
-      <label for="file-upload-input" role="button" class="secondary outline" style="width: auto; cursor: pointer; margin-bottom: 0; display: flex; align-items: center; justify-content: center;" title="上传附件">📎</label>
-      <input type="text" v-model="userInput" placeholder="输入消息... 上下文策略将自动延续至下一次对话" :disabled="isGenerating">
-      <button type="submit" :aria-busy="isGenerating">发送</button>
-    </fieldset>
-  </form>
+  <!-- 独立多行输入区 -->
+  <div>
+    <textarea 
+      v-model="userInput" 
+      class="chat-input-area"
+      placeholder="输入消息... (Enter 换行，Shift+Enter 发送)" 
+      :disabled="isGenerating"
+      @keydown="handleKeydown"
+      @input="autoResize"
+    ></textarea>
+  </div>
 
   <script>
     // 在 PetiteVue 接管并修改 DOM 之前，保存最原始的 HTML 结构
@@ -829,6 +841,19 @@
         this.pendingAttachments.splice(idx, 1);
       },
 
+      // --- 输入框交互 ---
+      handleKeydown(e) {
+        if (e.key === 'Enter' && e.shiftKey) {
+          e.preventDefault();
+          this.sendMessage();
+        }
+      },
+      autoResize(e) {
+        const el = e.target;
+        el.style.height = 'auto';
+        el.style.height = el.scrollHeight + 'px';
+      },
+
       // --- 发送消息与流式调用 ---
       async sendMessage() {
         if ((!this.userInput.trim() && this.pendingAttachments.length === 0) || this.isGenerating) return;
@@ -844,6 +869,12 @@
         }
 
         this.userInput = '';
+        // 重置输入框高度
+        setTimeout(() => {
+          const el = document.querySelector('.chat-input-area');
+          if (el) el.style.height = 'auto';
+        }, 0);
+
         const userMsg = { id: 'msg_' + Date.now(), role: 'user', content: finalInput };
         this.currentMessages.push(userMsg);
         
