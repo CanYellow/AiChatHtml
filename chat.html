@@ -38,6 +38,17 @@
     .msg-wrapper:hover .msg-actions { opacity: 1; }
     .msg-actions button { padding: 0.1rem 0.5rem; font-size: 0.8em; width: auto; margin: 0; }
     
+    /* 代码块复制按钮样式 */
+    .code-block-wrapper { position: relative; margin-bottom: 1rem; }
+    .code-block-wrapper pre { margin-bottom: 0; padding-top: 2.5rem; }
+    .copy-code-btn {
+      position: absolute; top: 0.5rem; right: 0.5rem;
+      background: #444; color: #fff; border: 1px solid #666; border-radius: 4px;
+      padding: 0.2rem 0.5rem; font-size: 0.75em; cursor: pointer; transition: all 0.2s;
+      z-index: 10; margin: 0; width: auto; line-height: 1;
+    }
+    .copy-code-btn:hover { background: #666; }
+
     .edit-area { width: 100%; min-height: 100px; margin-bottom: 0.5rem; font-family: inherit; }
     dialog article { max-width: 90vw; max-height: 90vh; overflow-y: auto; width: 1000px; }
     textarea.queue { font-family: monospace; white-space: pre; height: 100px; }
@@ -291,6 +302,7 @@
 
       <!-- 消息悬浮工具栏 -->
       <div class="msg-actions" v-if="editingMsgIndex !== index && !isGenerating">
+        <button class="outline" @click="copyMessage(msg.content, $event)">📋 复制</button>
         <button class="outline" @click="forkFromMessage(index)">🌿 从此处派生</button>
         <button class="secondary outline" @click="startEdit(index, msg.content)">编辑</button>
         <button class="contrast outline" @click="deleteMsg(index)">删除</button>
@@ -368,6 +380,35 @@
   <script>
     // 在 PetiteVue 接管并修改 DOM 之前，保存最原始的 HTML 结构
     window.PRISTINE_HTML = '<!DOCTYPE html>\n' + document.documentElement.outerHTML;
+
+    // --- MARKED CONFIGURATION ---
+    const renderer = new marked.Renderer();
+    const originalCode = renderer.code.bind(renderer);
+    renderer.code = function(code, language, isEscaped) {
+      const html = originalCode(code, language, isEscaped);
+      return `<div class="code-block-wrapper">
+                <button class="copy-code-btn">📋 复制代码</button>
+                ${html}
+              </div>`;
+    };
+    marked.setOptions({ renderer });
+
+    // 全局事件委托：处理代码块复制按钮点击
+    document.addEventListener('click', (e) => {
+      if (e.target && e.target.classList.contains('copy-code-btn')) {
+        const wrapper = e.target.closest('.code-block-wrapper');
+        if (wrapper) {
+          const codeEl = wrapper.querySelector('code');
+          if (codeEl) {
+            navigator.clipboard.writeText(codeEl.innerText).then(() => {
+              const oldText = e.target.innerText;
+              e.target.innerText = '✅ 已复制';
+              setTimeout(() => e.target.innerText = oldText, 2000);
+            }).catch(err => alert('复制失败: ' + err));
+          }
+        }
+      }
+    });
 
     // --- DATA_START ---
     const DEFAULT_DATA = {
@@ -811,6 +852,16 @@
           this.currentMessages.splice(index, 1);
           this.saveData();
         }
+      },
+
+      // --- 复制消息 ---
+      copyMessage(content, event) {
+        navigator.clipboard.writeText(content).then(() => {
+          const btn = event.target;
+          const oldText = btn.innerText;
+          btn.innerText = '✅ 已复制';
+          setTimeout(() => btn.innerText = oldText, 2000);
+        }).catch(err => alert('复制失败: ' + err));
       },
 
       // --- 附件处理 ---
