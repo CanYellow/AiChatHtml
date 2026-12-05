@@ -326,7 +326,7 @@
       </div>
 
       <div v-if="editingMsgIndex !== index" :class="['msg', msg.role, { 'in-context': isMessageInCalculatedContext(msg.id, index) }]">
-        <div v-if="isMessageInCalculatedContext(msg.id, index)" class="context-tag">⚡ 已挂载入上下文</div>
+        <div v-if="isMessageInCalculatedContext(msg.id, index) && msg.role !== 'user'" class="context-tag">⚡ 已挂载入上下文</div>
         <div v-if="msg.role === 'user'" style="white-space: pre-wrap;">{{ msg.content }}</div>
         <!-- 针对 tool 返回结果，默认使用折叠面板避免刷屏 -->
         <div v-else-if="msg.role === 'tool'">
@@ -337,6 +337,10 @@
         </div>
         <!-- 增加一层 div 隔离 v-html，防止 Petite-Vue 在切换 v-if 时因内部 DOM 结构被破坏而报 removeChild 错误 -->
         <div v-else>
+          <details v-if="msg.reasoning_content" style="margin-bottom: 0.5rem; font-size: 0.9em; color: #666;">
+            <summary style="cursor: pointer;">🤔 思考过程</summary>
+            <div v-html="renderMD(msg.reasoning_content)" style="padding: 0.5rem; background: #e0e0e0; border-radius: 4px; margin-top: 0.5rem;"></div>
+          </details>
           <div v-html="renderMD(msg.content)"></div>
         </div>
       </div>
@@ -1037,7 +1041,7 @@
             });
 
             // 新增 AI 占位消息
-            const aiMsg = { id: this.generateMsgId(), role: 'assistant', content: '' };
+            const aiMsg = { id: this.generateMsgId(), role: 'assistant', content: '', reasoning_content: '' };
             this.currentMessages.push(aiMsg);
             if (this.currentContextConfig.mode === 'manual') {
               this.currentContextConfig.manualSelectedIds.push(aiMsg.id);
@@ -1093,6 +1097,13 @@
 
                     // 1. 文本内容流式累加 (兼容部分模型将内容放在 message.content 的情况)
                     const deltaContent = choice.delta?.content || choice.message?.content || "";
+                    const deltaReasoning = choice.delta?.reasoning_content || "";
+
+                    if (deltaReasoning) {
+                      aiMsg.reasoning_content += deltaReasoning;
+                      this.scrollToBottom();
+                    }
+
                     if (deltaContent) {
                       aiMsg.content += deltaContent;
                       this.scrollToBottom();
