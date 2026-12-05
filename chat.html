@@ -335,7 +335,10 @@
             <pre style="margin-top: 0.5rem; max-height: 200px; overflow-y: auto;"><code>{{ msg.content }}</code></pre>
           </details>
         </div>
-        <div v-else v-html="renderMD(msg.content)"></div>
+        <!-- 增加一层 div 隔离 v-html，防止 Petite-Vue 在切换 v-if 时因内部 DOM 结构被破坏而报 removeChild 错误 -->
+        <div v-else>
+          <div v-html="renderMD(msg.content)"></div>
+        </div>
       </div>
       
       <div v-else :class="['msg', msg.role]">
@@ -496,6 +499,11 @@
 
       editingMsgIndex: -1,
       editContent: "",
+
+      // 辅助方法：生成带随机数的唯一 ID，防止循环中生成重复 ID 导致 Vue 渲染崩溃
+      generateMsgId() {
+        return 'msg_' + Date.now() + '_' + Math.floor(Math.random() * 100000);
+      },
 
       get currentSession() {
         if (this.data.history.length === 0) return null;
@@ -779,7 +787,7 @@
 
         const clonedMessages = JSON.parse(JSON.stringify(this.currentMessages.slice(0, index)));
         clonedMessages.push({
-          id: 'msg_' + Date.now(),
+          id: this.generateMsgId(),
           role: this.currentMessages[index].role,
           content: this.editContent
         });
@@ -970,7 +978,7 @@
 
         this.userInput = '';
 
-        const userMsg = { id: 'msg_' + Date.now(), role: 'user', content: finalInput };
+        const userMsg = { id: this.generateMsgId(), role: 'user', content: finalInput };
         this.currentMessages.push(userMsg);
         
         if (this.currentContextConfig.mode === 'manual') {
@@ -1029,7 +1037,7 @@
             });
 
             // 新增 AI 占位消息
-            const aiMsg = { id: 'msg_' + Date.now(), role: 'assistant', content: '' };
+            const aiMsg = { id: this.generateMsgId(), role: 'assistant', content: '' };
             this.currentMessages.push(aiMsg);
             if (this.currentContextConfig.mode === 'manual') {
               this.currentContextConfig.manualSelectedIds.push(aiMsg.id);
@@ -1059,21 +1067,27 @@
             const decoder = new TextDecoder("utf-8");
             let accumulatedToolCalls = []; // 临时累加流式中的 tool_calls
             let streamDone = false;
+            let buffer = ""; // 引入 buffer 解决流式截断问题
 
             while (!streamDone) {
               const { done, value } = await reader.read();
               if (done) break;
-              const chunk = decoder.decode(value, { stream: true });
-              const lines = chunk.split('\n').filter(line => line.trim() !== '');
+              
+              buffer += decoder.decode(value, { stream: true });
+              const lines = buffer.split('\n');
+              buffer = lines.pop(); // 保留最后一行不完整的字符串到下一次循环
 
               for (const line of lines) {
-                if (line === 'data: [DONE]') {
+                const trimmedLine = line.trim();
+                if (!trimmedLine) continue;
+
+                if (trimmedLine === 'data: [DONE]') {
                   streamDone = true;
                   break;
                 }
-                if (line.startsWith('data: ')) {
+                if (trimmedLine.startsWith('data: ')) {
                   try {
-                    const data = JSON.parse(line.slice(6));
+                    const data = JSON.parse(trimmedLine.slice(6));
                     const choice = data.choices && data.choices[0];
                     if (!choice) continue;
 
@@ -1113,7 +1127,9 @@
                         }
                       }
                     }
-                  } catch (e) {}
+                  } catch (e) {
+                    // 忽略单行解析错误，通常是因为非标准格式
+                  }
                 }
               }
             }
@@ -1142,7 +1158,7 @@
 
                 // 添加 tool 结果消息
                 const toolMsg = {
-                  id: 'msg_' + Date.now(),
+                  id: this.generateMsgId(),
                   role: 'tool',
                   tool_call_id: tc.id,
                   content: callResultText
