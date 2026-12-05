@@ -1024,18 +1024,12 @@
           while (continueConversation && maxToolRounds-- > 0) {
             continueConversation = false;
 
-            // 构造上下文（支持携带 tool_calls 和 tool 响应消息，并清洗不规范字段以兼容 Gemini 等严格模型）
+            // 构造上下文（支持携带 tool_calls 和 tool 响应消息，保留所有原始字段以兼容 Gemini 等严格模型）
             const finalContext = this.calculatedContextList.map(m => {
               const msgObj = { role: m.role, content: m.content || "" };
               if (m.tool_calls) {
-                msgObj.tool_calls = m.tool_calls.map(tc => ({
-                  id: tc.id,
-                  type: tc.type || "function",
-                  function: {
-                    name: tc.function.name,
-                    arguments: tc.function.arguments
-                  }
-                }));
+                // 浅拷贝并保留所有模型返回的附加字段（如 thought_signature）
+                msgObj.tool_calls = m.tool_calls.map(tc => ({ ...tc }));
               }
               if (m.tool_call_id) msgObj.tool_call_id = m.tool_call_id;
               return msgObj;
@@ -1122,21 +1116,39 @@
                             function: { name: "", arguments: "" }
                           };
                         }
+                        
+                        // 动态保留模型返回的其他非标准字段（如 Gemini 的 thought_signature）
+                        for (const key in tc) {
+                          if (key !== 'index' && key !== 'id' && key !== 'type' && key !== 'function') {
+                            accumulatedToolCalls[idx][key] = tc[key];
+                          }
+                        }
+
                         if (tc.id) {
                           accumulatedToolCalls[idx].id = tc.id;
                         }
-                        if (tc.function?.name) {
-                          // 容错处理：若新 chunk 包含的是完整函数名（包含已有前缀），直接覆盖；若是纯增量 token，则追加
-                          const curName = accumulatedToolCalls[idx].function.name;
-                          if (!curName || tc.function.name.startsWith(curName)) {
-                            accumulatedToolCalls[idx].function.name = tc.function.name;
-                          } else {
-                            accumulatedToolCalls[idx].function.name += tc.function.name;
+                        
+                        if (tc.function) {
+                          // 动态保留 function 内部的其他非标准字段
+                          for (const fKey in tc.function) {
+                            if (fKey !== 'name' && fKey !== 'arguments') {
+                              accumulatedToolCalls[idx].function[fKey] = tc.function[fKey];
+                            }
                           }
-                        }
-                        if (tc.function?.arguments) {
-                          // arguments 始终作为流式增量字符串拼接
-                          accumulatedToolCalls[idx].function.arguments += tc.function.arguments;
+                          
+                          if (tc.function.name) {
+                            // 容错处理：若新 chunk 包含的是完整函数名（包含已有前缀），直接覆盖；若是纯增量 token，则追加
+                            const curName = accumulatedToolCalls[idx].function.name;
+                            if (!curName || tc.function.name.startsWith(curName)) {
+                              accumulatedToolCalls[idx].function.name = tc.function.name;
+                            } else {
+                              accumulatedToolCalls[idx].function.name += tc.function.name;
+                            }
+                          }
+                          if (tc.function.arguments) {
+                            // arguments 始终作为流式增量字符串拼接
+                            accumulatedToolCalls[idx].function.arguments += tc.function.arguments;
+                          }
                         }
                       }
                     }
