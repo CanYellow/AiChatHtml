@@ -341,7 +341,8 @@
             <summary style="cursor: pointer;">🤔 思考过程</summary>
             <div v-html="renderMD(msg.reasoning_content)" style="padding: 0.5rem; background: #e0e0e0; border-radius: 4px; margin-top: 0.5rem;"></div>
           </details>
-          <div v-html="renderMD(msg.content)"></div>
+          <div v-if="isGenerating && msg.content === '' && msg.reasoning_content === '' && index === currentMessages.length - 1" style="color: #888; font-style: italic; padding: 0.5rem 0;">请稍等...</div>
+          <div v-else v-html="renderMD(msg.content)"></div>
         </div>
       </div>
       
@@ -1041,8 +1042,11 @@
             });
 
             // 新增 AI 占位消息
-            const aiMsg = { id: this.generateMsgId(), role: 'assistant', content: '', reasoning_content: '' };
-            this.currentMessages.push(aiMsg);
+            const aiMsgRaw = { id: this.generateMsgId(), role: 'assistant', content: '', reasoning_content: '' };
+            this.currentMessages.push(aiMsgRaw);
+            // 获取响应式代理对象，否则直接修改 aiMsgRaw 不会触发视图更新
+            const aiMsg = this.currentMessages[this.currentMessages.length - 1];
+            
             if (this.currentContextConfig.mode === 'manual') {
               this.currentContextConfig.manualSelectedIds.push(aiMsg.id);
             }
@@ -1101,12 +1105,10 @@
 
                     if (deltaReasoning) {
                       aiMsg.reasoning_content += deltaReasoning;
-                      this.scrollToBottom();
                     }
 
                     if (deltaContent) {
                       aiMsg.content += deltaContent;
-                      this.scrollToBottom();
                     }
 
                     // 2. 工具调用流式拼接解析 (健壮兼容模式)
@@ -1155,7 +1157,6 @@
               ).join("\n\n");
               
               aiMsg.content = (aiMsg.content ? aiMsg.content + "\n\n" : "") + toolNotice;
-              this.scrollToBottom();
 
               // 执行各工具调用并注入 Tool Response 消息
               for (const tc of accumulatedToolCalls) {
@@ -1181,7 +1182,6 @@
               }
 
               this.saveData();
-              this.scrollToBottom();
 
               // 标志位设为 true，继续让 AI 结合工具执行结果生成最终自然语言回复
               continueConversation = true;
