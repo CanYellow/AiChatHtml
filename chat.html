@@ -9,7 +9,6 @@
   <script src="https://cdn.staticfile.net/marked/12.0.1/marked.min.js"></script>
   <style>
     :root { --pico-font-size: 100%; }
-    /* 将 body 改为 Flex 布局，锁定全屏高度，消除全局滚动条 */
     body { 
       transition: font-size 0.2s; 
       display: flex; 
@@ -18,15 +17,13 @@
       overflow: hidden; 
       padding-bottom: 1rem;
     }
-    /* 防止非聊天区域被挤压变形 */
-    nav, .controls-grid, .session-bar, .branch-bar, .context-bar, .attachments-preview, .input-wrapper {
+    nav, .controls-grid, .session-bar, .branch-bar, .context-bar, .attachments-preview, .input-wrapper, .project-settings-bar {
       flex-shrink: 0;
     }
     
     nav { flex-wrap: wrap; gap: 1rem; }
     .controls-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 1rem; margin-bottom: 0.5rem; }
     
-    /* 聊天区域：自动填满剩余空间 */
     .chat-box { 
       flex: 1; 
       min-height: 0; 
@@ -41,11 +38,9 @@
     .msg pre { background: #2d2d2d; color: #ccc; padding: 1rem; border-radius: 4px; overflow-x: auto; }
     .msg p:last-child { margin-bottom: 0; }
     
-    /* 激活/包含在上下文中的微弱标记 */
     .msg.in-context { border-left: 3px solid #00897b; }
     .context-tag { font-size: 0.7em; color: #00897b; margin-bottom: 0.2rem; font-weight: bold; }
 
-    /* 消息操作悬浮条 */
     .msg-actions { 
       display: flex; gap: 0.4rem; justify-content: flex-end; margin-top: 0.3rem; 
       opacity: 0.3; transition: opacity 0.2s; font-size: 0.85em;
@@ -53,7 +48,6 @@
     .msg-wrapper:hover .msg-actions { opacity: 1; }
     .msg-actions button { padding: 0.1rem 0.5rem; font-size: 0.8em; width: auto; margin: 0; }
     
-    /* 代码块复制按钮样式 */
     .code-block-wrapper { position: relative; margin-bottom: 1rem; }
     .code-block-wrapper pre { margin-bottom: 0; padding-top: 2.5rem; }
     .copy-code-btn {
@@ -68,7 +62,6 @@
     dialog article { max-width: 90vw; max-height: 90vh; overflow-y: auto; width: 1000px; }
     textarea.queue { font-family: monospace; white-space: pre; height: 100px; }
     
-    /* 项目/分支栏 */
     .session-bar { display: flex; gap: 0.5rem; align-items: center; overflow-x: auto; padding-bottom: 0.3rem; margin-bottom: 0.3rem; }
     .session-tab { padding: 0.2rem 0.7rem; border-radius: 6px; background: #e9ecef; cursor: pointer; white-space: nowrap; font-size: 0.85em; user-select: none; }
     .session-tab.active { background: #495057; color: white; }
@@ -77,7 +70,6 @@
     .branch-tab { padding: 0.15rem 0.6rem; border-radius: 15px; background: #f1f3f5; cursor: pointer; white-space: nowrap; font-size: 0.8em; border: 1px solid #ced4da; user-select: none; }
     .branch-tab.active { background: #0288d1; color: white; border-color: #0288d1; }
 
-    /* 上下文管理栏设计 */
     .context-bar {
       display: flex; gap: 0.6rem; align-items: center; flex-wrap: wrap;
       background: #f8f9fa; border: 1px solid #e9ecef; padding: 0.4rem 0.8rem;
@@ -86,12 +78,10 @@
     .context-bar select, .context-bar input { margin-bottom: 0; width: auto; height: 32px; padding: 0.2rem 0.5rem; font-size: 0.85rem; display: inline-block; }
     .context-badge { background: #e0f2f1; color: #00796b; padding: 0.1rem 0.5rem; border-radius: 4px; font-weight: bold; }
 
-    /* 附件预览区 */
     .attachments-preview { display: flex; gap: 0.5rem; flex-wrap: wrap; margin-bottom: 0.5rem; }
     .attachment-tag { background: #e3f2fd; border: 1px solid #90caf9; padding: 0.2rem 0.5rem; border-radius: 4px; font-size: 0.8em; display: flex; align-items: center; gap: 0.3rem; }
     .attachment-tag button { background: none; border: none; color: #d32f2f; padding: 0; margin: 0; cursor: pointer; font-weight: bold; line-height: 1; }
     
-    /* 聊天输入框：允许垂直拖拽，限制最大高度，自带滚动条 */
     .chat-input-area { 
       width: 100%; 
       min-height: 60px; 
@@ -102,11 +92,16 @@
       margin-bottom: 0; 
       transition: font-size 0.2s; 
     }
+
+    .project-settings-bar {
+      background: #fff3e0; border: 1px solid #ffe0b2; padding: 0.5rem; border-radius: 6px; margin-bottom: 0.5rem; font-size: 0.85em;
+      display: flex; gap: 1rem; align-items: center; flex-wrap: wrap;
+    }
+    .project-settings-bar select { margin-bottom: 0; padding: 0.2rem; height: auto; font-size: 0.9em; }
   </style>
 </head>
 <body class="container" v-scope @vue:mounted="init" :style="{ fontSize: data.settings.globalFontSize + 'px' }">
 
-  <!-- 顶部导航 -->
   <nav>
     <ul><li><strong>MyChat Pro V3 (上下文掌控)</strong></li></ul>
     <ul>
@@ -124,7 +119,6 @@
     </ul>
   </nav>
 
-  <!-- 掌控中心面板 -->
   <dialog :open="showSettings">
     <article>
       <header>
@@ -144,6 +138,7 @@
             <label><input type="checkbox" v-model="exportOpts.settings"> 基础设置</label>
             <label><input type="checkbox" v-model="exportOpts.providers"> 服务商/Key</label>
             <label><input type="checkbox" v-model="exportOpts.roles"> 角色预设</label>
+            <label><input type="checkbox" v-model="exportOpts.mcp"> MCP 插件</label>
             <label><input type="checkbox" v-model="exportOpts.history_sessions"> 项目与分支结构</label>
             <label><input type="checkbox" v-model="exportOpts.history_context"> 上下文策略配置</label>
             <label><input type="checkbox" v-model="exportOpts.history_messages"> 聊天消息记录</label>
@@ -160,7 +155,6 @@
       </div>
 
       <hr>
-      <!-- 全局上下文默认策略配置 -->
       <h6>默认上下文策略 (开新分支时继承此策略)</h6>
       <div class="grid" style="margin-bottom: 1rem;">
         <label>
@@ -196,7 +190,7 @@
 
       <hr>
       <h6>角色与全局提示词配置</h6>
-      <div v-for="(r, index) in data.roles" :key="index" style="margin-bottom: 1rem; padding: 0.8rem; border: 1px solid #e9ecef; border-radius: 6px; background: #f8f9fa;">
+      <div v-for="(r, index) in data.roles" :key="'role'+index" style="margin-bottom: 1rem; padding: 0.8rem; border: 1px solid #e9ecef; border-radius: 6px; background: #f8f9fa;">
         <div style="display: flex; gap: 0.5rem; margin-bottom: 0.5rem;">
           <input v-model="r.name" placeholder="角色名称" @change="saveData" style="margin-bottom: 0; flex: 1;">
           <button @click="deleteRole(index)" class="outline contrast" style="width: auto; margin-bottom: 0; padding: 0.2rem 0.8rem;">删除</button>
@@ -207,7 +201,7 @@
 
       <hr>
       <h6>服务商与模型配置</h6>
-      <div v-for="(p, index) in data.providers" :key="index" class="grid" style="margin-bottom: 0.5rem;">
+      <div v-for="(p, index) in data.providers" :key="'prov'+index" class="grid" style="margin-bottom: 0.5rem;">
         <input v-model="p.name" placeholder="名称" @change="saveData">
         <input v-model="p.url" placeholder="Base URL" @change="saveData">
         <input v-model="p.model" placeholder="默认模型" @change="saveData">
@@ -215,10 +209,27 @@
         <button @click="data.providers.splice(index, 1); saveData()" class="outline contrast" style="max-width: 80px;">删除</button>
       </div>
       <button @click="data.providers.push({name:'', url:'', model:'', key:''}); saveData()" class="outline outline-secondary"> + 添加服务商</button>
+
+      <hr>
+      <h6>🔌 MCP 插件服务管理 (SSE 标准)</h6>
+      <div v-for="(mcp, index) in data.mcpServers" :key="'mcp'+index" style="margin-bottom: 1rem; padding: 0.8rem; border: 1px solid #e9ecef; border-radius: 6px; background: #f8f9fa;">
+        <div class="grid" style="margin-bottom: 0.5rem;">
+          <input v-model="mcp.id" placeholder="唯一标识 (如 local-fs)" @change="saveData">
+          <input v-model="mcp.name" placeholder="显示名称" @change="saveData">
+          <input v-model="mcp.sseUrl" placeholder="SSE Endpoint URL" @change="saveData">
+          <button @click="data.mcpServers.splice(index, 1); saveData()" class="outline contrast" style="max-width: 80px;">删除</button>
+        </div>
+        <div style="font-size: 0.8em; color: #666;">
+          <button class="secondary outline" style="padding: 0.2rem 0.5rem; width: auto; margin-bottom: 0;" @click="fetchMcpTools(mcp)">🔄 刷新工具列表</button>
+          <span v-if="mcp.tools && mcp.tools.length > 0">已加载 {{ mcp.tools.length }} 个工具</span>
+          <span v-else>暂无工具</span>
+        </div>
+      </div>
+      <button @click="data.mcpServers.push({id:'', name:'', sseUrl:'', tools:[]}); saveData()" class="outline outline-secondary"> + 添加 MCP 服务</button>
+
     </article>
   </dialog>
 
-  <!-- 复制项目弹窗 -->
   <dialog :open="showCopyModal">
     <article>
       <header>
@@ -236,29 +247,10 @@
     </article>
   </dialog>
 
-  <!-- 模型与角色配置 -->
-  <div class="controls-grid">
-    <label>
-      服务商/模型:
-      <select :value="data.settings.defaultProviderName" @change="data.settings.defaultProviderName = $event.target.value; saveData();">
-        <option v-for="p in data.providers" :value="p.name" :selected="p.name === data.settings.defaultProviderName">
-          {{ p.name }} ({{ p.model }})
-        </option>
-      </select>
-    </label>
-    <label>
-      场景/角色:
-      <select v-model="data.settings.defaultRoleName" @change="saveData">
-        <option v-for="r in data.roles" :value="r.name">{{ r.name }}</option>
-      </select>
-    </label>
-  </div>
-
-  <!-- 1. 独立项目/会话控制区 -->
-  <div class="session-bar" v-if="currentRoleRecord">
+  <div class="session-bar">
     <small style="white-space: nowrap;">📁 项目:</small>
-    <div v-for="s in currentRoleRecord.sessions" 
-         :class="['session-tab', { active: currentRoleRecord.activeSessionId === s.id }]"
+    <div v-for="s in data.history" 
+         :class="['session-tab', { active: data.settings.activeSessionId === s.id }]"
          @click="switchSession(s.id)"
          @dblclick="renameSession(s.id)"
          title="双击重命名">
@@ -266,10 +258,34 @@
     </div>
     <button class="outline secondary" style="padding: 0.1rem 0.5rem; margin: 0; width: auto; font-size: 0.8em;" @click="createSession">+ 新项目</button>
     <button class="outline secondary" style="padding: 0.1rem 0.5rem; margin: 0; width: auto; font-size: 0.8em;" @click="showCopyModal = true">⎘ 复制项目</button>
-    <button class="outline contrast" style="padding: 0.1rem 0.5rem; margin: 0; width: auto; font-size: 0.8em;" @click="deleteCurrentSession" v-if="currentRoleRecord.sessions.length > 1">删除项目</button>
+    <button class="outline contrast" style="padding: 0.1rem 0.5rem; margin: 0; width: auto; font-size: 0.8em;" @click="deleteCurrentSession" v-if="data.history.length > 1">删除项目</button>
   </div>
 
-  <!-- 2. 真正的时间线分支控制区 -->
+  <!-- 项目专属配置区 (模型、角色、MCP) -->
+  <div class="project-settings-bar" v-if="currentSession">
+    <label style="margin: 0;">
+      <strong>当前项目模型:</strong>
+      <select v-model="currentSession.providerName" @change="saveData" style="width: auto; display: inline-block; margin-left: 0.5rem;">
+        <option v-for="p in data.providers" :value="p.name">{{ p.name }} ({{ p.model }})</option>
+      </select>
+    </label>
+    <label style="margin: 0;">
+      <strong>当前项目角色:</strong>
+      <select v-model="currentSession.roleName" @change="saveData" style="width: auto; display: inline-block; margin-left: 0.5rem;">
+        <option v-for="r in data.roles" :value="r.name">{{ r.name }}</option>
+      </select>
+    </label>
+    <label style="margin: 0;">
+      <strong>挂载 MCP 插件:</strong>
+      <div style="display: inline-block; margin-left: 0.5rem;">
+        <label v-for="mcp in data.mcpServers" :key="mcp.id" style="display: inline-flex; align-items: center; margin-right: 0.5rem; font-weight: normal;">
+          <input type="checkbox" :value="mcp.id" v-model="currentSession.activeMcpIds" @change="saveData" style="margin-right: 0.2rem;">
+          {{ mcp.name }}
+        </label>
+      </div>
+    </label>
+  </div>
+
   <div class="branch-bar" v-if="currentSession">
     <small style="white-space: nowrap;">🌿 分支:</small>
     <div v-for="b in currentSession.branches" 
@@ -282,7 +298,6 @@
     <button class="outline contrast" style="padding: 0.1rem 0.4rem; margin: 0; width: auto; border-radius: 15px; font-size: 0.75em;" @click="deleteCurrentBranch" v-if="currentSession.branches.length > 1" title="删除当前分支">✕ 删分支</button>
   </div>
 
-  <!-- 项目专属系统提示词 -->
   <div v-if="currentSession" style="margin-bottom: 0.5rem; flex-shrink: 0;">
     <details>
       <summary style="font-size: 0.85em; color: #555; cursor: pointer; user-select: none;">⚙️ 当前项目专属系统提示词 (点击展开)</summary>
@@ -290,15 +305,12 @@
     </details>
   </div>
 
-  <!-- 聊天窗口 -->
   <div class="chat-box" id="chatBox" :style="{ fontSize: data.settings.chatFontSize + 'px' }">
     <div v-if="currentMessages.length === 0" style="color: #888; text-align: center; margin-top: 2rem;">
       <small>暂无对话。发送一条消息开启新的时间线，或通过下方输入框开始。</small>
     </div>
 
     <div v-for="(msg, index) in currentMessages" :key="msg.id || index" class="msg-wrapper">
-      
-      <!-- 手动模式下：直观多选勾选框 -->
       <div v-if="currentContextConfig.mode === 'manual'" style="margin-bottom: 0.3rem;">
         <label style="font-size: 0.8em; cursor: pointer; display: inline-flex; align-items: center; gap: 0.3rem;">
           <input type="checkbox" :checked="isMessageSelectedInContext(msg.id)" @change="toggleContextSelection(msg.id)">
@@ -306,14 +318,12 @@
         </label>
       </div>
 
-      <!-- 消息气泡 -->
       <div v-if="editingMsgIndex !== index" :class="['msg', msg.role, { 'in-context': isMessageInCalculatedContext(msg.id, index) }]">
         <div v-if="isMessageInCalculatedContext(msg.id, index)" class="context-tag">⚡ 已挂载入上下文</div>
         <div v-if="msg.role === 'user'" style="white-space: pre-wrap;">{{ msg.content }}</div>
         <div v-else v-html="renderMD(msg.content)"></div>
       </div>
       
-      <!-- 编辑状态 -->
       <div v-else :class="['msg', msg.role]">
         <textarea v-model="editContent" class="edit-area"></textarea>
         <div style="display: flex; gap: 0.5rem; justify-content: flex-end; flex-wrap: wrap;">
@@ -324,7 +334,6 @@
         </div>
       </div>
 
-      <!-- 消息悬浮工具栏 -->
       <div class="msg-actions" v-if="editingMsgIndex !== index && !isGenerating">
         <button class="outline" @click="copyMessage(msg.content, $event)">📋 复制</button>
         <button class="outline" @click="forkFromMessage(index)">🌿 从此处派生</button>
@@ -334,7 +343,6 @@
     </div>
   </div>
 
-  <!-- 3. 上下文掌控栏 & 操作按钮 -->
   <div class="context-bar" v-if="currentBranch">
     <strong style="color: #00796b;">🧠 上下文模式:</strong>
     <select v-model="currentContextConfig.mode" @change="saveData">
@@ -343,13 +351,11 @@
       <option value="manual">手动多选/挑拣</option>
     </select>
 
-    <!-- 方案1：不分角色，最近对话轮次 (每次算1条) -->
     <template v-if="currentContextConfig.mode === 'recent_all'">
       <span>最近条数:</span>
       <input type="number" min="0" max="60" style="width: 70px;" v-model.number="currentContextConfig.recentCount" @change="saveData">
     </template>
 
-    <!-- 方案2：指定特定角色，抽取指定次数 -->
     <template v-if="currentContextConfig.mode === 'recent_role'">
       <select v-model="currentContextConfig.targetRole" @change="saveData">
         <option value="user">仅看提问 (User)</option>
@@ -359,7 +365,6 @@
       <input type="number" min="1" max="30" style="width: 70px;" v-model.number="currentContextConfig.roleCount" @change="saveData">
     </template>
 
-    <!-- 方案3：手动多选状态下快捷操作 -->
     <template v-if="currentContextConfig.mode === 'manual'">
       <button class="outline secondary" style="padding: 0.1rem 0.4rem; font-size: 0.75em; margin:0;" @click="selectAllManualContext">全选</button>
       <button class="outline secondary" style="padding: 0.1rem 0.4rem; font-size: 0.75em; margin:0;" @click="clearManualContext">清空</button>
@@ -372,7 +377,6 @@
       预计携带 {{ calculatedContextList.length }} 条历史
     </div>
 
-    <!-- 附件与发送按钮 -->
     <div style="margin-left: auto; display: flex; gap: 0.5rem; align-items: center;">
       <input type="file" id="file-upload-input" multiple @change="handleFileSelect" style="display: none;">
       <label for="file-upload-input" role="button" class="secondary outline" style="margin-bottom: 0; padding: 0.3rem 0.8rem; font-size: 0.85rem;" title="上传附件">📎 附件</label>
@@ -380,7 +384,6 @@
     </div>
   </div>
 
-  <!-- 附件预览区 -->
   <div v-if="pendingAttachments.length > 0" class="attachments-preview">
     <div v-for="(file, idx) in pendingAttachments" :key="idx" class="attachment-tag">
       📎 {{ file.name }}
@@ -388,7 +391,6 @@
     </div>
   </div>
 
-  <!-- 独立多行输入区 -->
   <div class="input-wrapper">
     <textarea 
       v-model="userInput" 
@@ -401,10 +403,8 @@
   </div>
 
   <script>
-    // 在 PetiteVue 接管并修改 DOM 之前，保存最原始的 HTML 结构
     window.PRISTINE_HTML = '<!DOCTYPE html>\n' + document.documentElement.outerHTML;
 
-    // --- MARKED CONFIGURATION ---
     const renderer = new marked.Renderer();
     const originalCode = renderer.code.bind(renderer);
     renderer.code = function(code, language, isEscaped) {
@@ -416,7 +416,6 @@
     };
     marked.setOptions({ renderer });
 
-    // 全局事件委托：处理代码块复制按钮点击
     document.addEventListener('click', (e) => {
       if (e.target && e.target.classList.contains('copy-code-btn')) {
         const wrapper = e.target.closest('.code-block-wrapper');
@@ -437,18 +436,16 @@
     const DEFAULT_DATA = {
       settings: {
         importQueue: "",
-        defaultProviderName: "DeepSeek",
-        defaultRoleName: "默认助手",
         globalFontSize: 16,
         chatFontSize: 16,
-        // 默认上下文全局设置 (可导入导出)
+        activeSessionId: null,
         defaultContextConfig: {
-          mode: "recent_all",     // 'recent_all' | 'recent_role' | 'manual'
-          recentCount: 6,         // 默认带最近 6 条 (3轮问答)
-          targetRole: "user",     // recent_role 时的目标角色
-          roleCount: 3,           // 目标角色最近抽取次数
-          manualSelectedIds: [],  // 手动勾选的消息 ID 列表
-          fileSizeLimit: 5        // 默认附件大小限制 (MB)
+          mode: "recent_all",
+          recentCount: 6,
+          targetRole: "user",
+          roleCount: 3,
+          manualSelectedIds: [],
+          fileSizeLimit: 5
         }
       },
       providers: [
@@ -457,7 +454,8 @@
       roles: [
         { name: "默认助手", prompt: "你是一个有用的AI助手。" }
       ],
-      history: []
+      mcpServers: [], // MCP 插件服务列表
+      history: [] // 扁平化的项目列表
     };
     // --- DATA_END ---
 
@@ -469,11 +467,11 @@
       isImporting: false,
       pendingAttachments: [],
       
-      // 细粒度导出选项
       exportOpts: { 
         settings: true, 
         providers: true, 
         roles: true, 
+        mcp: true,
         history_sessions: true, 
         history_context: true, 
         history_messages: true 
@@ -485,54 +483,23 @@
       editingMsgIndex: -1,
       editContent: "",
 
-      // --- 计算属性 ---
+      get currentSession() {
+        if (this.data.history.length === 0) return null;
+        return this.data.history.find(s => s.id === this.data.settings.activeSessionId) || this.data.history[0];
+      },
       get currentProvider() { 
-        return this.data.providers.find(p => p.name === this.data.settings.defaultProviderName) || this.data.providers[0]; 
+        if (!this.currentSession) return null;
+        return this.data.providers.find(p => p.name === this.currentSession.providerName) || this.data.providers[0]; 
       },
       get currentRole() { 
-        return this.data.roles.find(r => r.name === this.data.settings.defaultRoleName) || this.data.roles[0]; 
-      },
-      get currentRoleRecord() {
-        if (!this.currentRole) return null;
-        let record = this.data.history.find(h => h.roleName === this.currentRole.name);
-        if (!record) {
-          const sid = Date.now();
-          const bid = sid + 1;
-          record = {
-            roleName: this.currentRole.name,
-            activeSessionId: sid,
-            sessions: [{
-              id: sid,
-              name: "默认项目 1",
-              systemPrompt: "", // 专属系统提示词
-              activeBranchId: bid,
-              branches: [{ 
-                id: bid, 
-                name: "主时间线", 
-                contextConfig: JSON.parse(JSON.stringify(this.data.settings.defaultContextConfig)),
-                messages: [] 
-              }]
-            }]
-          };
-          this.data.history.push(record);
-          this.saveData();
-        }
-        return record;
-      },
-      get currentSession() {
-        if (!this.currentRoleRecord) return null;
-        return this.currentRoleRecord.sessions.find(s => s.id === this.currentRoleRecord.activeSessionId) || this.currentRoleRecord.sessions[0];
+        if (!this.currentSession) return null;
+        return this.data.roles.find(r => r.name === this.currentSession.roleName) || this.data.roles[0]; 
       },
       get currentBranch() {
         if (!this.currentSession) return null;
         let b = this.currentSession.branches.find(b => b.id === this.currentSession.activeBranchId) || this.currentSession.branches[0];
-        // 自动给旧分支注入延续配置
-        if (!b.contextConfig) {
-          b.contextConfig = JSON.parse(JSON.stringify(this.data.settings.defaultContextConfig));
-        }
-        if (b.contextConfig.fileSizeLimit === undefined) {
-          b.contextConfig.fileSizeLimit = this.data.settings.defaultContextConfig.fileSizeLimit || 5;
-        }
+        if (!b.contextConfig) b.contextConfig = JSON.parse(JSON.stringify(this.data.settings.defaultContextConfig));
+        if (b.contextConfig.fileSizeLimit === undefined) b.contextConfig.fileSizeLimit = this.data.settings.defaultContextConfig.fileSizeLimit || 5;
         return b;
       },
       get currentMessages() {
@@ -542,7 +509,6 @@
         return this.currentBranch ? this.currentBranch.contextConfig : this.data.settings.defaultContextConfig;
       },
 
-      // --- 核心算法：实时计算当前会被带入上下文的消息列表 ---
       get calculatedContextList() {
         const msgs = this.currentMessages;
         if (!msgs || msgs.length === 0) return [];
@@ -552,12 +518,10 @@
           const count = Math.max(0, parseInt(cfg.recentCount) || 0);
           return msgs.slice(-count);
         }
-
         if (cfg.mode === 'recent_role') {
           const role = cfg.targetRole;
           const count = Math.max(1, parseInt(cfg.roleCount) || 1);
           const filtered = [];
-          // 从后往前扫出指定角色的若干次
           for (let i = msgs.length - 1; i >= 0; i--) {
             if (msgs[i].role === role) {
               filtered.unshift(msgs[i]);
@@ -566,12 +530,10 @@
           }
           return filtered;
         }
-
         if (cfg.mode === 'manual') {
           const selectedSet = new Set(cfg.manualSelectedIds || []);
           return msgs.filter(m => selectedSet.has(m.id));
         }
-
         return msgs;
       },
 
@@ -580,14 +542,11 @@
         return this.calculatedContextList.some(m => m.id === id);
       },
 
-      // --- 手动模式勾选逻辑 ---
       isMessageSelectedInContext(id) {
         return (this.currentContextConfig.manualSelectedIds || []).includes(id);
       },
       toggleContextSelection(id) {
-        if (!this.currentContextConfig.manualSelectedIds) {
-          this.currentContextConfig.manualSelectedIds = [];
-        }
+        if (!this.currentContextConfig.manualSelectedIds) this.currentContextConfig.manualSelectedIds = [];
         const ids = this.currentContextConfig.manualSelectedIds;
         const idx = ids.indexOf(id);
         if (idx > -1) ids.splice(idx, 1);
@@ -603,7 +562,6 @@
         this.saveData();
       },
 
-      // --- 初始化与平滑数据迁移 ---
       init() {
         window.addEventListener('keydown', (e) => {
           if (e.ctrlKey && e.key === 'F5') {
@@ -619,65 +577,34 @@
         if (!localData) {
           localData = JSON.parse(JSON.stringify(DEFAULT_DATA));
         } else {
-          if (!localData.settings.defaultContextConfig) {
-            localData.settings.defaultContextConfig = JSON.parse(JSON.stringify(DEFAULT_DATA.settings.defaultContextConfig));
-          }
-          if (localData.settings.defaultContextConfig.fileSizeLimit === undefined) {
-            localData.settings.defaultContextConfig.fileSizeLimit = 5;
-          }
-          // 深度兼容：补齐 sessions, branches, 及每条消息的唯一 id
-          (localData.history || []).forEach(h => {
-            if (h.branches && !h.sessions) {
-              const oldBranches = h.branches;
-              h.sessions = oldBranches.map((ob, idx) => ({
-                id: ob.id || (Date.now() + idx),
-                name: ob.name.replace('分支', '项目'),
-                systemPrompt: "",
-                activeBranchId: ob.id || (Date.now() + idx),
-                branches: [{
-                  id: ob.id || (Date.now() + idx),
-                  name: "主时间线",
-                  contextConfig: JSON.parse(JSON.stringify(localData.settings.defaultContextConfig)),
-                  messages: ob.messages || []
-                }]
-              }));
-              h.activeSessionId = h.sessions[0]?.id || Date.now();
-              delete h.branches;
-              delete h.activeBranchId;
-            }
-
-            // 补充 contextConfig 与 消息 id 与 systemPrompt
-            (h.sessions || []).forEach(s => {
-              if (s.systemPrompt === undefined) s.systemPrompt = "";
-              (s.branches || []).forEach(b => {
-                if (!b.contextConfig) {
-                  b.contextConfig = JSON.parse(JSON.stringify(localData.settings.defaultContextConfig));
-                }
-                if (b.contextConfig.fileSizeLimit === undefined) {
-                  b.contextConfig.fileSizeLimit = localData.settings.defaultContextConfig.fileSizeLimit || 5;
-                }
-                (b.messages || []).forEach((m, i) => {
-                  if (!m.id) m.id = 'msg_' + Date.now() + '_' + i + '_' + Math.random().toString(36).substr(2, 4);
-                });
+          if (!localData.settings.defaultContextConfig) localData.settings.defaultContextConfig = JSON.parse(JSON.stringify(DEFAULT_DATA.settings.defaultContextConfig));
+          if (localData.settings.defaultContextConfig.fileSizeLimit === undefined) localData.settings.defaultContextConfig.fileSizeLimit = 5;
+          if (!localData.mcpServers) localData.mcpServers = [];
+          
+          // 迁移旧数据结构 (将 roleName 扁平化到 session)
+          if (localData.history && localData.history.length > 0 && localData.history[0].sessions) {
+            let flatHistory = [];
+            localData.history.forEach(roleGroup => {
+              roleGroup.sessions.forEach(s => {
+                s.roleName = roleGroup.roleName;
+                s.providerName = localData.settings.defaultProviderName || (localData.providers[0] ? localData.providers[0].name : "");
+                s.activeMcpIds = [];
+                flatHistory.push(s);
               });
             });
-          });
+            localData.history = flatHistory;
+            localData.settings.activeSessionId = flatHistory[0]?.id;
+          }
         }
-        // 保持原始响应式对象引用，防止属性监听脱节
+        
         Object.assign(this.data.settings, localData.settings || {});
         this.data.providers = localData.providers || DEFAULT_DATA.providers;
         this.data.roles = localData.roles || DEFAULT_DATA.roles;
+        this.data.mcpServers = localData.mcpServers || [];
         this.data.history = localData.history || [];
 
-        // 强行校准：如果设置的名字在列表中不存在，才使用第一项；存在则坚决保持
-        const hasProvider = this.data.providers.some(p => p.name === this.data.settings.defaultProviderName);
-        if (!hasProvider && this.data.providers.length > 0) {
-          this.data.settings.defaultProviderName = this.data.providers[0].name;
-        }
-        
-        const hasRole = this.data.roles.some(r => r.name === this.data.settings.defaultRoleName);
-        if (!hasRole && this.data.roles.length > 0) {
-          this.data.settings.defaultRoleName = this.data.roles[0].name;
+        if (this.data.history.length === 0) {
+          this.createSession();
         }
 
         this.scrollToBottom();
@@ -687,29 +614,23 @@
         localStorage.setItem('mychat_pro_data', JSON.stringify(this.data));
       },
 
-      // --- 角色管理 ---
       deleteRole(index) {
-        if (this.data.roles.length <= 1) {
-          alert("至少需要保留一个角色！");
-          return;
-        }
-        if (confirm("确定删除此角色吗？相关的历史记录不会被删除，但可能无法匹配到角色。")) {
-          const deletedName = this.data.roles[index].name;
+        if (this.data.roles.length <= 1) return alert("至少需要保留一个角色！");
+        if (confirm("确定删除此角色吗？")) {
           this.data.roles.splice(index, 1);
-          if (this.data.settings.defaultRoleName === deletedName) {
-            this.data.settings.defaultRoleName = this.data.roles[0].name;
-          }
           this.saveData();
         }
       },
 
-      // --- 项目/会话管理 ---
       createSession() {
         const sid = Date.now();
         const bid = sid + 1;
         const newSession = {
           id: sid,
-          name: `项目 ${this.currentRoleRecord.sessions.length + 1}`,
+          name: `项目 ${this.data.history.length + 1}`,
+          providerName: this.data.providers[0]?.name || "",
+          roleName: this.data.roles[0]?.name || "",
+          activeMcpIds: [],
           systemPrompt: "",
           activeBranchId: bid,
           branches: [{ 
@@ -719,8 +640,8 @@
             messages: [] 
           }]
         };
-        this.currentRoleRecord.sessions.push(newSession);
-        this.currentRoleRecord.activeSessionId = sid;
+        this.data.history.push(newSession);
+        this.data.settings.activeSessionId = sid;
         this.saveData();
       },
       executeCopySession() {
@@ -736,47 +657,45 @@
         }];
 
         if (this.copyOpts.messages) {
-          // 深度拷贝所有分支和消息
           newBranches = JSON.parse(JSON.stringify(sourceSession.branches));
-          // 重新生成分支ID避免冲突
           newBranches.forEach((b, idx) => {
             b.id = bid + idx;
-            if (!this.copyOpts.contextConfig) {
-              b.contextConfig = JSON.parse(JSON.stringify(this.data.settings.defaultContextConfig));
-            }
+            if (!this.copyOpts.contextConfig) b.contextConfig = JSON.parse(JSON.stringify(this.data.settings.defaultContextConfig));
           });
         }
 
         const newSession = {
           id: sid,
           name: `${sourceSession.name} (副本)`,
+          providerName: sourceSession.providerName,
+          roleName: sourceSession.roleName,
+          activeMcpIds: JSON.parse(JSON.stringify(sourceSession.activeMcpIds || [])),
           systemPrompt: this.copyOpts.systemPrompt ? sourceSession.systemPrompt : "",
           activeBranchId: newBranches[0].id,
           branches: newBranches
         };
 
-        this.currentRoleRecord.sessions.push(newSession);
-        this.currentRoleRecord.activeSessionId = sid;
+        this.data.history.push(newSession);
+        this.data.settings.activeSessionId = sid;
         this.showCopyModal = false;
         this.saveData();
       },
       switchSession(sid) {
-        this.currentRoleRecord.activeSessionId = sid;
+        this.data.settings.activeSessionId = sid;
         this.cancelEdit();
         this.saveData();
         this.scrollToBottom();
       },
       deleteCurrentSession() {
         if (confirm("确定要删除整个项目吗？")) {
-          const sessions = this.currentRoleRecord.sessions;
-          const idx = sessions.findIndex(s => s.id === this.currentRoleRecord.activeSessionId);
-          sessions.splice(idx, 1);
-          this.currentRoleRecord.activeSessionId = sessions[0].id;
+          const idx = this.data.history.findIndex(s => s.id === this.data.settings.activeSessionId);
+          this.data.history.splice(idx, 1);
+          this.data.settings.activeSessionId = this.data.history[0].id;
           this.saveData();
         }
       },
       renameSession(sid) {
-        const s = this.currentRoleRecord.sessions.find(x => x.id === sid);
+        const s = this.data.history.find(x => x.id === sid);
         if (s) {
           const newName = prompt("重命名项目:", s.name);
           if (newName && newName.trim()) {
@@ -786,7 +705,6 @@
         }
       },
 
-      // --- 真正的分支管理 ---
       switchBranch(bid) {
         this.currentSession.activeBranchId = bid;
         this.cancelEdit();
@@ -812,7 +730,6 @@
           }
         }
       },
-      // 从任意消息节点派生出新分支 (延续父分支的上下文配置)
       forkFromMessage(index) {
         const subMessages = JSON.parse(JSON.stringify(this.currentMessages.slice(0, index + 1)));
         const newBid = Date.now();
@@ -820,7 +737,6 @@
         this.currentSession.branches.push({
           id: newBid,
           name: newBranchName,
-          // 自然延续父级分支当前的上下文设置
           contextConfig: JSON.parse(JSON.stringify(this.currentContextConfig)),
           messages: subMessages
         });
@@ -829,7 +745,6 @@
         this.scrollToBottom();
       },
 
-      // --- 消息编辑与修改历史自动分叉 ---
       startEdit(index, content) {
         this.editingMsgIndex = index;
         this.editContent = content;
@@ -877,7 +792,6 @@
         }
       },
 
-      // --- 复制消息 ---
       copyMessage(content, event) {
         navigator.clipboard.writeText(content).then(() => {
           const btn = event.target;
@@ -887,7 +801,6 @@
         }).catch(err => alert('复制失败: ' + err));
       },
 
-      // --- 附件处理 ---
       handleFileSelect(event) {
         const files = event.target.files;
         const limitMB = this.currentContextConfig.fileSizeLimit || 5;
@@ -901,7 +814,6 @@
           const reader = new FileReader();
           reader.onload = (e) => {
             const content = e.target.result;
-            // 简单判断是否包含二进制空字符
             if (/\x00/.test(content)) {
               this.pendingAttachments.push({ name: file.name, content: "[二进制文件，无法提取文本内容]" });
             } else {
@@ -916,7 +828,6 @@
         this.pendingAttachments.splice(idx, 1);
       },
 
-      // --- 输入框交互 ---
       handleKeydown(e) {
         if (e.key === 'Enter' && e.shiftKey) {
           e.preventDefault();
@@ -924,7 +835,22 @@
         }
       },
 
-      // --- 发送消息与流式调用 ---
+      // MCP 工具获取逻辑 (SSE 模拟或标准 fetch)
+      async fetchMcpTools(mcp) {
+        if (!mcp.sseUrl) return alert("请先填写 SSE URL");
+        try {
+          // 假设 MCP 服务提供一个 /tools 接口返回 JSON 描述
+          const res = await fetch(mcp.sseUrl.replace('/sse', '/tools'));
+          if (!res.ok) throw new Error("获取工具失败");
+          const data = await res.json();
+          mcp.tools = data.tools || [];
+          this.saveData();
+          alert(`成功获取 ${mcp.tools.length} 个工具`);
+        } catch (e) {
+          alert("获取 MCP 工具失败: " + e.message);
+        }
+      },
+
       async sendMessage() {
         if ((!this.userInput.trim() && this.pendingAttachments.length === 0) || this.isGenerating) return;
         if (!this.currentProvider || !this.currentProvider.key) {
@@ -943,7 +869,6 @@
         const userMsg = { id: 'msg_' + Date.now(), role: 'user', content: finalInput };
         this.currentMessages.push(userMsg);
         
-        // 如果是手动多选模式，新发送的用户消息自动加入上下文
         if (this.currentContextConfig.mode === 'manual') {
           if (!this.currentContextConfig.manualSelectedIds) this.currentContextConfig.manualSelectedIds = [];
           this.currentContextConfig.manualSelectedIds.push(userMsg.id);
@@ -956,40 +881,46 @@
       },
 
       async triggerAiStream() {
-        // 强制根据当前选中的名字检索，找不到绝不乱发
-        const targetProvider = this.data.providers.find(p => p.name === this.data.settings.defaultProviderName);
-        if (!targetProvider) {
-          alert(`未找到名为 [${this.data.settings.defaultProviderName}] 的服务商配置！`);
-          return;
-        }
+        const targetProvider = this.currentProvider;
+        if (!targetProvider) return alert("未找到当前项目配置的服务商！");
 
-        // 构建最终上下文：System Prompt + 动态计算出来的上下文历史
         const finalContext = this.calculatedContextList.map(m => ({
           role: m.role,
           content: m.content
         }));
 
-        // 优先使用当前项目的专属系统提示词，如果为空则回退到角色的全局提示词
         const activeSystemPrompt = (this.currentSession && this.currentSession.systemPrompt.trim()) 
                                    ? this.currentSession.systemPrompt 
-                                   : this.currentRole.prompt;
+                                   : (this.currentRole ? this.currentRole.prompt : "");
+
+        // 组装 MCP 工具 (如果当前项目启用了 MCP)
+        let tools = [];
+        if (this.currentSession.activeMcpIds && this.currentSession.activeMcpIds.length > 0) {
+          this.currentSession.activeMcpIds.forEach(mcpId => {
+            const mcp = this.data.mcpServers.find(m => m.id === mcpId);
+            if (mcp && mcp.tools) tools = tools.concat(mcp.tools);
+          });
+        }
 
         const aiMsg = { id: 'msg_' + (Date.now() + 1), role: 'assistant', content: '' };
         this.currentMessages.push(aiMsg);
         this.isGenerating = true;
 
         try {
+          const payload = {
+            model: targetProvider.model,
+            messages: [
+              { role: "system", content: activeSystemPrompt },
+              ...finalContext
+            ],
+            stream: true
+          };
+          if (tools.length > 0) payload.tools = tools;
+
           const response = await fetch(`${targetProvider.url}/chat/completions`, {
             method: 'POST',
             headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${targetProvider.key}` },
-            body: JSON.stringify({
-              model: targetProvider.model,
-              messages: [
-                { role: "system", content: activeSystemPrompt },
-                ...finalContext
-              ],
-              stream: true
-            })
+            body: JSON.stringify(payload)
           });
 
           if (!response.ok) throw new Error(`HTTP ${response.status}: ${await response.text()}`);
@@ -1018,15 +949,13 @@
           this.currentMessages[this.currentMessages.length - 1].content = `**请求失败:** ${error.message}`;
         } finally {
           this.isGenerating = false;
-          // 手动模式下，AI 回答完毕后也自动勾选纳入上下文候选
           if (this.currentContextConfig.mode === 'manual') {
             this.currentContextConfig.manualSelectedIds.push(aiMsg.id);
           }
-          this.saveData(); // 状态自然延续
+          this.saveData();
         }
       },
 
-      // --- 辅助工具 ---
       changeFontSize(type, delta) {
         if (type === 'global') {
           this.data.settings.globalFontSize = Math.max(12, Math.min(24, this.data.settings.globalFontSize + delta * 2));
@@ -1043,7 +972,6 @@
         }, 50);
       },
 
-      // --- 导入导出逻辑 ---
       async runImportQueue() {
         const urls = this.data.settings.importQueue.split('\n').map(u => u.trim()).filter(u => u);
         if (urls.length === 0) return alert("导入队列为空！");
@@ -1092,6 +1020,13 @@
             else this.data.roles.push(newR);
           });
         }
+        if (importedData.mcpServers) {
+          importedData.mcpServers.forEach(newM => {
+            const idx = this.data.mcpServers.findIndex(m => m.id === newM.id);
+            if (idx > -1) this.data.mcpServers[idx] = { ...this.data.mcpServers[idx], ...newM };
+            else this.data.mcpServers.push(newM);
+          });
+        }
         if (importedData.history) this.data.history = importedData.history;
       },
       exportData() {
@@ -1099,21 +1034,14 @@
         if (this.exportOpts.settings) payload.settings = this.data.settings;
         if (this.exportOpts.providers) payload.providers = this.data.providers;
         if (this.exportOpts.roles) payload.roles = this.data.roles;
+        if (this.exportOpts.mcp) payload.mcpServers = this.data.mcpServers;
         
         if (this.exportOpts.history_sessions) {
-          // 深拷贝历史记录以进行裁剪
           let historyCopy = JSON.parse(JSON.stringify(this.data.history));
-          
-          historyCopy.forEach(roleRecord => {
-            roleRecord.sessions.forEach(session => {
-              session.branches.forEach(branch => {
-                if (!this.exportOpts.history_context) {
-                  delete branch.contextConfig;
-                }
-                if (!this.exportOpts.history_messages) {
-                  branch.messages = [];
-                }
-              });
+          historyCopy.forEach(session => {
+            session.branches.forEach(branch => {
+              if (!this.exportOpts.history_context) delete branch.contextConfig;
+              if (!this.exportOpts.history_messages) branch.messages = [];
             });
           });
           payload.history = historyCopy;
@@ -1128,17 +1056,12 @@
         setTimeout(() => { document.body.removeChild(a); URL.revokeObjectURL(url); }, 100);
       },
       
-      // --- 自繁殖 HTML 导出 ---
       exportSelfHTML() {
         try {
-          // 将当前内存中的数据序列化
           const currentDataStr = JSON.stringify(this.data, null, 2);
-          
-          // 使用正则表达式替换掉初始 HTML 中 DATA_START 和 DATA_END 之间的内容
           const regex = /(\/\/ --- DATA_START ---\s*const DEFAULT_DATA = )[\s\S]*?(;\s*\/\/ --- DATA_END ---)/;
           const newHtml = window.PRISTINE_HTML.replace(regex, `$1${currentDataStr}$2`);
           
-          // 触发下载
           const blob = new Blob([newHtml], { type: "text/html;charset=utf-8" });
           const url = URL.createObjectURL(blob);
           const a = document.createElement('a');
