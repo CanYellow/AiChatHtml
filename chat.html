@@ -1011,10 +1011,19 @@
           while (continueConversation && maxToolRounds-- > 0) {
             continueConversation = false;
 
-            // 构造上下文（支持携带 tool_calls 和 tool 响应消息）
+            // 构造上下文（支持携带 tool_calls 和 tool 响应消息，并清洗不规范字段以兼容 Gemini 等严格模型）
             const finalContext = this.calculatedContextList.map(m => {
               const msgObj = { role: m.role, content: m.content || "" };
-              if (m.tool_calls) msgObj.tool_calls = m.tool_calls;
+              if (m.tool_calls) {
+                msgObj.tool_calls = m.tool_calls.map(tc => ({
+                  id: tc.id,
+                  type: tc.type || "function",
+                  function: {
+                    name: tc.function.name,
+                    arguments: tc.function.arguments
+                  }
+                }));
+              }
               if (m.tool_call_id) msgObj.tool_call_id = m.tool_call_id;
               return msgObj;
             });
@@ -1049,24 +1058,29 @@
             const reader = response.body.getReader();
             const decoder = new TextDecoder("utf-8");
             let accumulatedToolCalls = []; // 临时累加流式中的 tool_calls
+            let streamDone = false;
 
-            while (true) {
+            while (!streamDone) {
               const { done, value } = await reader.read();
               if (done) break;
               const chunk = decoder.decode(value, { stream: true });
               const lines = chunk.split('\n').filter(line => line.trim() !== '');
 
               for (const line of lines) {
-                if (line === 'data: [DONE]') break;
+                if (line === 'data: [DONE]') {
+                  streamDone = true;
+                  break;
+                }
                 if (line.startsWith('data: ')) {
                   try {
                     const data = JSON.parse(line.slice(6));
                     const choice = data.choices && data.choices[0];
                     if (!choice) continue;
 
-                    // 1. 文本内容流式累加
-                    if (choice.delta && choice.delta.content) {
-                      aiMsg.content += choice.delta.content;
+                    // 1. 文本内容流式累加 (兼容部分模型将内容放在 message.content 的情况)
+                    const deltaContent = choice.delta?.content || choice.message?.content || "";
+                    if (deltaContent) {
+                      aiMsg.content += deltaContent;
                       this.scrollToBottom();
                     }
 
