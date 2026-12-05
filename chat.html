@@ -47,7 +47,14 @@
     }
     .msg-wrapper:hover .msg-actions { opacity: 1; }
     .msg-actions button { padding: 0.1rem 0.5rem; font-size: 0.8em; width: auto; margin: 0; }
-    
+
+    .msg.tool { 
+      background: #f1f8e9; 
+      border-left: 3px solid #8bc34a; 
+      font-size: 0.85em; 
+      color: #33691e; 
+      margin-right: 15%; 
+    }    
     .code-block-wrapper { position: relative; margin-bottom: 1rem; }
     .code-block-wrapper pre { margin-bottom: 0; padding-top: 2.5rem; }
     .copy-code-btn {
@@ -321,6 +328,13 @@
       <div v-if="editingMsgIndex !== index" :class="['msg', msg.role, { 'in-context': isMessageInCalculatedContext(msg.id, index) }]">
         <div v-if="isMessageInCalculatedContext(msg.id, index)" class="context-tag">⚡ 已挂载入上下文</div>
         <div v-if="msg.role === 'user'" style="white-space: pre-wrap;">{{ msg.content }}</div>
+        <!-- 针对 tool 返回结果，默认使用折叠面板避免刷屏 -->
+        <div v-else-if="msg.role === 'tool'">
+          <details>
+            <summary style="cursor: pointer; font-weight: bold;">🔧 工具返回数据 (点击查看详情)</summary>
+            <pre style="margin-top: 0.5rem; max-height: 200px; overflow-y: auto;"><code>{{ msg.content }}</code></pre>
+          </details>
+        </div>
         <div v-else v-html="renderMD(msg.content)"></div>
       </div>
       
@@ -835,22 +849,112 @@
         }
       },
 
-      // MCP 工具获取逻辑 (SSE 模拟或标准 fetch)
+      // 通用 MCP 会话通信方法
+      async withMcpSession(mcp, callback) {
+        if (!mcp.sseUrl) throw new Error("未配置 MCP SSE URL");
+        const sseUrl = new URL(mcp.sseUrl);
+        const eventSource = new EventSource(mcp.sseUrl);
+        const rpcResolvers = new Map();
+        let rpcIdCounter = 1;
+
+        return new Promise((resolve, reject) => {
+          let postEndpoint = "";
+
+          const sendRpc = (method, params) => {
+            const id = rpcIdCounter++;
+            return new Promise((res, rej) => {
+              rpcResolvers.set(id, { resolve: res, reject: rej });
+              fetch(postEndpoint, {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ jsonrpc: "2.0", id, method, params })
+              }).catch(rej);
+            });
+          };
+
+          eventSource.addEventListener('endpoint', async (e) => {
+            try {
+              postEndpoint = new URL(e.data, sseUrl.origin).href;
+              // 握手初始化
+              await sendRpc("initialize", {
+                protocolVersion: "2024-11-05",
+                capabilities: {},
+                clientInfo: { name: "mychat-client", version: "1.0" }
+              });
+              // 执行具体业务
+              const result = await callback(sendRpc);
+              eventSource.close();
+              resolve(result);
+            } catch (err) {
+              eventSource.close();
+              reject(err);
+            }
+          });
+
+          eventSource.addEventListener('message', (e) => {
+            try {
+              const resp = JSON.parse(e.data);
+              if (resp.id && rpcResolvers.has(resp.id)) {
+                const resolver = rpcResolvers.get(resp.id);
+                rpcResolvers.delete(resp.id);
+                if (resp.error) resolver.reject(new Error(resp.error.message || JSON.stringify(resp.error)));
+                else resolver.resolve(resp.result);
+              }
+            } catch (err) {
+              console.error("解析 MCP 响应失败", err);
+            }
+          });
+
+          eventSource.onerror = (err) => {
+            eventSource.close();
+            reject(new Error("SSE 连接中断或异常"));
+          };
+        });
+      },
+
+      // 获取工具列表
       async fetchMcpTools(mcp) {
-        if (!mcp.sseUrl) return alert("请先填写 SSE URL");
+        if (!mcp.sseUrl) return alert("请先填写 SSE URL，如 http://localhost:8080/mcp/sse");
         try {
-          // 假设 MCP 服务提供一个 /tools 接口返回 JSON 描述
-          const res = await fetch(mcp.sseUrl.replace('/sse', '/tools'));
-          if (!res.ok) throw new Error("获取工具失败");
-          const data = await res.json();
-          mcp.tools = data.tools || [];
+          await this.withMcpSession(mcp, async (sendRpc) => {
+            const result = await sendRpc("tools/list", {});
+            const rawTools = result.tools || [];
+            mcp.tools = rawTools.map(t => ({
+              type: "function",
+              function: {
+                name: t.name,
+                description: t.description,
+                parameters: t.inputSchema
+              }
+            }));
+          });
           this.saveData();
-          alert(`成功获取 ${mcp.tools.length} 个工具`);
+          alert(`成功加载 ${mcp.tools.length} 个 MCP 工具！`);
         } catch (e) {
-          alert("获取 MCP 工具失败: " + e.message);
+          alert("连接 MCP 服务出错: " + e.message);
         }
       },
 
+      // 调用指定名称的 MCP 工具
+      async executeMcpTool(toolName, args) {
+        const activeIds = this.currentSession.activeMcpIds || [];
+        const targetMcp = this.data.mcpServers.find(m => 
+          activeIds.includes(m.id) && m.tools && m.tools.some(t => t.function.name === toolName)
+        );
+        if (!targetMcp) {
+          throw new Error(`未找到挂载了工具 [${toolName}] 的 MCP 服务`);
+        }
+
+        return await this.withMcpSession(targetMcp, async (sendRpc) => {
+          const res = await sendRpc("tools/call", { name: toolName, arguments: args });
+          // 格式化 MCP 返回内容为文本供大模型阅读
+          if (res && res.content) {
+            return res.content.map(c => c.text || JSON.stringify(c)).join('\n');
+          }
+          return JSON.stringify(res);
+        });
+      },
+      
       async sendMessage() {
         if ((!this.userInput.trim() && this.pendingAttachments.length === 0) || this.isGenerating) return;
         if (!this.currentProvider || !this.currentProvider.key) {
@@ -884,16 +988,11 @@
         const targetProvider = this.currentProvider;
         if (!targetProvider) return alert("未找到当前项目配置的服务商！");
 
-        const finalContext = this.calculatedContextList.map(m => ({
-          role: m.role,
-          content: m.content
-        }));
-
         const activeSystemPrompt = (this.currentSession && this.currentSession.systemPrompt.trim()) 
                                    ? this.currentSession.systemPrompt 
                                    : (this.currentRole ? this.currentRole.prompt : "");
 
-        // 组装 MCP 工具 (如果当前项目启用了 MCP)
+        // 收集可用 MCP 工具
         let tools = [];
         if (this.currentSession.activeMcpIds && this.currentSession.activeMcpIds.length > 0) {
           this.currentSession.activeMcpIds.forEach(mcpId => {
@@ -902,59 +1001,161 @@
           });
         }
 
-        const aiMsg = { id: 'msg_' + (Date.now() + 1), role: 'assistant', content: '' };
-        this.currentMessages.push(aiMsg);
         this.isGenerating = true;
 
         try {
-          const payload = {
-            model: targetProvider.model,
-            messages: [
-              { role: "system", content: activeSystemPrompt },
-              ...finalContext
-            ],
-            stream: true
-          };
-          if (tools.length > 0) payload.tools = tools;
+          // 循环机制：若模型发起工具调用，执行工具后自动进入下一轮请求，直到给出最终文本答复
+          let continueConversation = true;
+          let maxToolRounds = 5; // 防止无限死循环
 
-          const response = await fetch(`${targetProvider.url}/chat/completions`, {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${targetProvider.key}` },
-            body: JSON.stringify(payload)
-          });
+          while (continueConversation && maxToolRounds-- > 0) {
+            continueConversation = false;
 
-          if (!response.ok) throw new Error(`HTTP ${response.status}: ${await response.text()}`);
+            // 构造上下文（支持携带 tool_calls 和 tool 响应消息）
+            const finalContext = this.calculatedContextList.map(m => {
+              const msgObj = { role: m.role, content: m.content || "" };
+              if (m.tool_calls) msgObj.tool_calls = m.tool_calls;
+              if (m.tool_call_id) msgObj.tool_call_id = m.tool_call_id;
+              return msgObj;
+            });
 
-          const reader = response.body.getReader();
-          const decoder = new TextDecoder("utf-8");
-          while (true) {
-            const { done, value } = await reader.read();
-            if (done) break;
-            const chunk = decoder.decode(value, { stream: true });
-            const lines = chunk.split('\n').filter(line => line.trim() !== '');
-            for (const line of lines) {
-              if (line === 'data: [DONE]') break;
-              if (line.startsWith('data: ')) {
-                try {
-                  const data = JSON.parse(line.slice(6));
-                  if (data.choices && data.choices[0].delta && data.choices[0].delta.content) {
-                    this.currentMessages[this.currentMessages.length - 1].content += data.choices[0].delta.content;
-                    this.scrollToBottom();
-                  }
-                } catch (e) {}
+            // 新增 AI 占位消息
+            const aiMsg = { id: 'msg_' + Date.now(), role: 'assistant', content: '' };
+            this.currentMessages.push(aiMsg);
+            if (this.currentContextConfig.mode === 'manual') {
+              this.currentContextConfig.manualSelectedIds.push(aiMsg.id);
+            }
+            this.saveData();
+            this.scrollToBottom();
+
+            const payload = {
+              model: targetProvider.model,
+              messages: [
+                { role: "system", content: activeSystemPrompt },
+                ...finalContext
+              ],
+              stream: true
+            };
+            if (tools.length > 0) payload.tools = tools;
+
+            const response = await fetch(`${targetProvider.url}/chat/completions`, {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${targetProvider.key}` },
+              body: JSON.stringify(payload)
+            });
+
+            if (!response.ok) throw new Error(`HTTP ${response.status}: ${await response.text()}`);
+
+            const reader = response.body.getReader();
+            const decoder = new TextDecoder("utf-8");
+            let accumulatedToolCalls = []; // 临时累加流式中的 tool_calls
+
+            while (true) {
+              const { done, value } = await reader.read();
+              if (done) break;
+              const chunk = decoder.decode(value, { stream: true });
+              const lines = chunk.split('\n').filter(line => line.trim() !== '');
+
+              for (const line of lines) {
+                if (line === 'data: [DONE]') break;
+                if (line.startsWith('data: ')) {
+                  try {
+                    const data = JSON.parse(line.slice(6));
+                    const choice = data.choices && data.choices[0];
+                    if (!choice) continue;
+
+                    // 1. 文本内容流式累加
+                    if (choice.delta && choice.delta.content) {
+                      aiMsg.content += choice.delta.content;
+                      this.scrollToBottom();
+                    }
+
+                    // 2. 工具调用流式拼接解析 (健壮兼容模式)
+                    if (choice.delta && choice.delta.tool_calls) {
+                      for (const tc of choice.delta.tool_calls) {
+                        const idx = tc.index ?? 0;
+                        if (!accumulatedToolCalls[idx]) {
+                          accumulatedToolCalls[idx] = {
+                            id: tc.id || "",
+                            type: tc.type || "function",
+                            function: { name: "", arguments: "" }
+                          };
+                        }
+                        if (tc.id) {
+                          accumulatedToolCalls[idx].id = tc.id;
+                        }
+                        if (tc.function?.name) {
+                          // 容错处理：若新 chunk 包含的是完整函数名（包含已有前缀），直接覆盖；若是纯增量 token，则追加
+                          const curName = accumulatedToolCalls[idx].function.name;
+                          if (!curName || tc.function.name.startsWith(curName)) {
+                            accumulatedToolCalls[idx].function.name = tc.function.name;
+                          } else {
+                            accumulatedToolCalls[idx].function.name += tc.function.name;
+                          }
+                        }
+                        if (tc.function?.arguments) {
+                          // arguments 始终作为流式增量字符串拼接
+                          accumulatedToolCalls[idx].function.arguments += tc.function.arguments;
+                        }
+                      }
+                    }
+                  } catch (e) {}
+                }
               }
+            }
+
+            // 流结束，检查是否存在有效的 tool_calls
+            if (accumulatedToolCalls.length > 0 && accumulatedToolCalls[0].function.name) {
+              aiMsg.tool_calls = accumulatedToolCalls;
+
+              // 在 UI 上显示正在调用的状态
+              const toolNotice = accumulatedToolCalls.map(tc => 
+                `> 🛠️ **调用工具:** \`${tc.function.name}\`\n\`\`\`json\n${tc.function.arguments || "{}"}\n\`\`\``
+              ).join("\n\n");
+              
+              aiMsg.content = (aiMsg.content ? aiMsg.content + "\n\n" : "") + toolNotice;
+              this.scrollToBottom();
+
+              // 执行各工具调用并注入 Tool Response 消息
+              for (const tc of accumulatedToolCalls) {
+                let callResultText = "";
+                try {
+                  const parsedArgs = tc.function.arguments ? JSON.parse(tc.function.arguments) : {};
+                  callResultText = await this.executeMcpTool(tc.function.name, parsedArgs);
+                } catch (err) {
+                  callResultText = `Error: ${err.message}`;
+                }
+
+                // 添加 tool 结果消息
+                const toolMsg = {
+                  id: 'msg_' + Date.now(),
+                  role: 'tool',
+                  tool_call_id: tc.id,
+                  content: callResultText
+                };
+                this.currentMessages.push(toolMsg);
+                if (this.currentContextConfig.mode === 'manual') {
+                  this.currentContextConfig.manualSelectedIds.push(toolMsg.id);
+                }
+              }
+
+              this.saveData();
+              this.scrollToBottom();
+
+              // 标志位设为 true，继续让 AI 结合工具执行结果生成最终自然语言回复
+              continueConversation = true;
             }
           }
         } catch (error) {
-          this.currentMessages[this.currentMessages.length - 1].content = `**请求失败:** ${error.message}`;
+          const lastMsg = this.currentMessages[this.currentMessages.length - 1];
+          if (lastMsg) lastMsg.content += `\n\n**请求异常:** ${error.message}`;
         } finally {
           this.isGenerating = false;
-          if (this.currentContextConfig.mode === 'manual') {
-            this.currentContextConfig.manualSelectedIds.push(aiMsg.id);
-          }
           this.saveData();
+          this.scrollToBottom();
         }
       },
+
 
       changeFontSize(type, delta) {
         if (type === 'global') {
