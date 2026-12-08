@@ -1314,7 +1314,11 @@
         try {
           const currentDataStr = JSON.stringify(this.data, null, 2);
           const regex = /(\/\/ --- DATA_START ---\s*const DEFAULT_DATA = )[\s\S]*?(;\s*\/\/ --- DATA_END ---)/;
-          const newHtml = window.PRISTINE_HTML.replace(regex, `$1${currentDataStr}$2`);
+          
+          // 【修复Bug】：使用回调函数代替模板字符串，防止 JSON 中的 $ 符号被当成正则占位符解析
+          const newHtml = window.PRISTINE_HTML.replace(regex, (match, p1, p2) => {
+            return p1 + currentDataStr + p2;
+          });
           
           const blob = new Blob([newHtml], { type: "text/html;charset=utf-8" });
           const url = URL.createObjectURL(blob);
@@ -1328,6 +1332,7 @@
           alert("导出单文件 HTML 失败：" + e.message);
         }
       }
+
     }).mount();
   </script>
 </body>
