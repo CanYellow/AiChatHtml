@@ -41,10 +41,12 @@
 ### 3.2 核心模块划分
 1. **配置管理 (Settings & Providers)**：管理全局字体、默认策略、API 密钥及服务端点。
 2. **MCP 插件管理 (MCP Servers)**：管理基于 SSE 标准的外部工具服务。
-3. **会话与分支引擎 (Session & Branch Engine)**：处理项目切换、分支派生、消息 CRUD。项目级别绑定模型、角色和 MCP 插件。
+3. **会话与分支引擎 (Session & Branch Engine)**：处理项目切换、分支派生、消息 CRUD、项目复制。项目级别绑定模型、角色和 MCP 插件。
 4. **上下文计算器 (Context Calculator)**：根据当前分支的策略，实时计算出下一次请求应携带的消息列表。
-5. **网络通信 (Network)**：基于 `fetch` API 和 `ReadableStream` 处理流式对话。
-6. **数据流转 (Data I/O)**：处理 JSON 的细粒度导入导出，以及 HTML 的自繁殖替换。
+5. **网络通信 (Network)**：基于 `fetch` API 和 `ReadableStream` 处理流式对话，支持 reasoning_content 和 tool_calls。
+6. **可复用文本系统 (Snippet System)**：管理右侧工作区的卡片增删改查，以及与聊天输入框的交互。
+7. **划词工具条 (Selection Toolbar)**：处理聊天区文本选中的检测、浮窗定位、复制与复用。
+8. **数据流转 (Data I/O)**：处理 JSON 的细粒度导入导出，以及 HTML 的自繁殖替换。
 
 ---
 
@@ -89,6 +91,13 @@
   "tools": ["object"] // 缓存的工具列表
 }
 ],
+"snippets": [ // 可复用文本卡片列表
+{
+  "id": "string",
+  "title": "string",
+  "content": "string"
+}
+],
 "history": [ // 扁平化的项目列表
 {
   "id": "number",
@@ -128,10 +137,42 @@
 ### 5.2 分支与时间线 (Branches & Timelines)
 - **自动分叉**：当用户编辑历史消息并选择“分叉并重新提问”时，系统会截断该消息之前的历史，追加修改后的消息，并生成一个新分支。
 - **手动派生**：用户可以在任意消息节点点击“从此处派生”，系统会复制该节点及之前的消息，创建一个新分支。
+- **项目复制**：`executeCopySession` 根据 `copyOpts` 的勾选状态，决定是否保留专属系统提示词、上下文策略、分支及消息历史。
 
-### 5.3 自繁殖机制 (Self-Replication)
+### 5.3 可复用文本系统 (Snippet System)
+- **数据结构**：`data.snippets` 数组，元素为 `{ id, title, content }`。
+- **标题派生**：`deriveSnippetTitle(content)` 取内容第一行前 30 字符，超长则追加 `...`。
+- **编辑浮窗**：`openSnippetModal(snippet)` / `closeSnippetModal()` / `saveSnippet()` 管理弹窗状态。
+- **插入输入框**：`insertSnippetToInput(id)` 将卡片内容追加到 `userInput`，若输入框已有内容则自动添加 `\n\n` 分隔。
+- **数据流转**：导出/导入时通过 `exportOpts.snippets` 和 `mergeData` 中的 `snippets` 字段处理。
+
+### 5.4 划词工具条 (Selection Toolbar)
+- **触发**：全局 `mouseup` 监听器 `handleMouseUp(e)` 检测选区。
+- **范围限制**：仅当 selection 的 anchorNode 和 focusNode 都在 `#chatBox` 内时才显示工具条。
+- **定位**：基于 `Range.getBoundingClientRect()` 计算工具条位置，并做边界保护，避免超出视口。
+- **防干扰**：当事件目标在 `<dialog>`、`<input>`、`<textarea>` 内时，不执行选区清除，保证弹窗输入框焦点。
+- **消失逻辑**：`handleMouseMove` 检测鼠标移动距离超过 250px 时隐藏；`handleMouseDown` 在点击非工具条区域时隐藏；`hideSelectionToolbar()` 清除选区。
+
+### 5.5 消息操作与生成状态 (Message Actions)
+- **生成期间可见**：消息操作栏的显示条件不再依赖 `!isGenerating`，复制和复用按钮在生成期间可用。
+- **变更保护**：`forkFromMessage`、`startEdit`、`deleteMsg` 在 `isGenerating` 为 true 时弹出提示并阻止，避免时间线被并发修改。
+- **编辑模式**：`editingMsgIndex` 标记当前正在编辑的消息索引，`editContent` 保存编辑中的文本。
+
+### 5.6 字体与布局控制
+- **全局字体**：`data.settings.globalFontSize` 绑定到 `<body>` 的 `font-size`，影响整个 UI。
+- **聊天字体**：`data.settings.chatFontSize` 绑定到 `#chatBox` 和 `.chat-input-area`，仅影响聊天内容。
+- **三栏布局**：`.app-layout` 使用 flex row，左侧和右侧固定 320px，中间自适应。
+
+### 5.7 附件处理
+- **文件读取**：`handleFileSelect(event)` 使用 `FileReader.readAsText()` 读取文本文件。
+- **大小限制**：按 `currentContextConfig.fileSizeLimit`（MB）过滤。
+- **二进制保护**：若内容包含 `\x00`，则替换为 `[二进制文件，无法提取文本内容]`。
+- **发送拼接**：`sendMessage()` 将附件内容拼接在用户输入之前。
+
+### 5.8 自繁殖机制 (Self-Replication)
 - **原理**：在页面加载时，将原始的 HTML 结构保存在 `window.PRISTINE_HTML` 中。
 - **执行**：导出时，将当前内存中的 `this.data` 序列化为 JSON，使用正则表达式替换掉 `PRISTINE_HTML` 中 `// --- DATA_START ---` 和 `// --- DATA_END ---` 之间的默认数据，生成一个包含最新数据的全新 HTML 文件。
+- **安全警告**：`checkApiKeyExposure()` 在导出前检测 providers 中是否包含 API Key，并要求用户确认。
 
 ---
 
@@ -146,9 +187,15 @@
 - **响应式更新**：修改深层嵌套数据时，确保 Petite-Vue 能够捕获更新。
 
 ### 6.3 兼容性与数据迁移
-- **向下兼容**：在 `init()` 方法中，必须处理旧版本数据的兼容性。例如，将旧的按角色分组的 history 结构扁平化为项目列表。
+- **向下兼容**：在 `init()` 方法中，必须处理旧版本数据的兼容性。
+- **字段默认值**：读取本地数据后，必须对新增字段填充默认值，例如：
+  - `mcpServers` 不存在时初始化为空数组。
+  - `snippets` 不存在时初始化为空数组。
+  - `settings.defaultContextConfig.fileSizeLimit` 不存在时设置为 5。
+- **历史结构迁移**：将旧的按角色分组的 history 结构扁平化为项目列表，并为每个 session 填充 `providerName`、`roleName`、`activeMcpIds`。
 
 ### 6.4 严禁行为
 - **严禁**引入任何需要 `npm install` 的依赖。
 - **严禁**在代码中硬编码任何个人的 API Key 或敏感信息。
 - **严禁**破坏 `window.PRISTINE_HTML` 的捕获逻辑，否则自繁殖功能将失效。
+- **严禁**在生成期间直接修改当前分支的消息列表（必须通过 `isGenerating` 保护）。

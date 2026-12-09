@@ -15,20 +15,160 @@
       flex-direction: column; 
       height: 100vh; 
       overflow: hidden; 
-      padding-bottom: 1rem;
+      padding-bottom: 0;
+      margin: 0;
     }
-    nav, .controls-grid, .session-bar, .branch-bar, .context-bar, .attachments-preview, .input-wrapper, .project-settings-bar {
+    .app-layout {
+      display: flex;
+      flex-direction: row;
+      flex: 1;
+      min-height: 0;
+      overflow: hidden;
+    }
+    .left-sidebar {
+      width: 320px;
+      flex-shrink: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 0.6rem;
+      padding: 0.8rem;
+      border-right: 1px solid #ddd;
+      overflow-y: auto;
+      background: #fafafa;
+    }
+    .center-chat {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      min-width: 0;
+      overflow: hidden;
+    }
+    .right-workspace {
+      width: 320px;
+      flex-shrink: 0;
+      border-left: 1px solid #ddd;
+      background: #f8f9fa;
+      display: flex;
+      flex-direction: column;
+      padding: 0.8rem;
+      overflow-y: auto;
+    }
+    .right-workspace h6 {
+      margin-bottom: 0.6rem;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    .snippet-list {
+      display: flex;
+      flex-direction: column;
+      gap: 0.6rem;
+    }
+    .snippet-card {
+      background: #fff;
+      border: 1px solid #e0e0e0;
+      border-radius: 8px;
+      padding: 0.7rem;
+      box-shadow: 0 1px 3px rgba(0,0,0,0.05);
+      transition: transform 0.1s, box-shadow 0.1s;
+    }
+    .snippet-card:hover {
+      transform: translateY(-1px);
+      box-shadow: 0 2px 6px rgba(0,0,0,0.08);
+    }
+    .snippet-card-title {
+      font-weight: bold;
+      font-size: 0.9em;
+      margin-bottom: 0.4rem;
+      color: #333;
+      word-break: break-all;
+    }
+    .snippet-card-preview {
+      font-size: 0.8em;
+      color: #666;
+      max-height: 4.8em;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      display: -webkit-box;
+      -webkit-line-clamp: 4;
+      -webkit-box-orient: vertical;
+      white-space: pre-wrap;
+      word-break: break-word;
+      margin-bottom: 0.5rem;
+    }
+    .snippet-card-actions {
+      display: flex;
+      gap: 0.3rem;
+      justify-content: flex-end;
+    }
+    .snippet-card-actions button {
+      padding: 0.15rem 0.5rem;
+      font-size: 0.75em;
+      width: auto;
+      margin: 0;
+    }
+    .snippet-empty {
+      color: #888;
+      font-size: 0.85em;
+      text-align: center;
+      padding: 1rem 0;
+    }
+    .selection-toolbar {
+      position: fixed;
+      display: flex;
+      gap: 0.3rem;
+      background: #fff;
+      border: 1px solid #ddd;
+      border-radius: 6px;
+      padding: 0.3rem;
+      box-shadow: 0 2px 8px rgba(0,0,0,0.15);
+      z-index: 1000;
+    }
+    .selection-toolbar button {
+      padding: 0.2rem 0.6rem;
+      font-size: 0.8em;
+      width: auto;
+      margin: 0;
+    }
+    nav, .controls-grid, .session-bar, .branch-bar, .context-bar, .attachments-preview, .input-area, .project-settings-bar {
       flex-shrink: 0;
     }
+    .left-sidebar .session-bar,
+    .left-sidebar .branch-bar,
+    .left-sidebar .project-settings-bar,
+    .left-sidebar .context-bar {
+      margin-bottom: 0;
+    }
     
-    nav { flex-wrap: wrap; gap: 1rem; }
+    nav { 
+      display: flex; 
+      flex-direction: column; 
+      gap: 0.5rem; 
+      border-bottom: 1px solid #e9ecef;
+      padding-bottom: 0.6rem;
+    }
+    nav ul {
+      display: flex;
+      flex-direction: column;
+      gap: 0.5rem;
+      margin: 0;
+      padding: 0;
+    }
+    nav ul li {
+      display: flex;
+      flex-direction: row;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 0.3rem;
+      margin: 0;
+    }
     .controls-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 1rem; margin-bottom: 0.5rem; }
     
     .chat-box { 
       flex: 1; 
       min-height: 0; 
       overflow-y: auto; 
-      border: 1px solid #ddd; padding: 1rem; margin-bottom: 0.5rem; border-radius: 8px; 
+      border: 1px solid #ddd; padding: 1rem; margin: 0.5rem; border-radius: 8px; 
       transition: font-size 0.2s;
     }
     .msg-wrapper { margin-bottom: 1.2rem; position: relative; }
@@ -85,21 +225,21 @@
     dialog article { max-width: 90vw; max-height: 90vh; overflow-y: auto; width: 1000px; }
     textarea.queue { font-family: monospace; white-space: pre; height: 100px; }
     
-    .session-bar { display: flex; gap: 0.5rem; align-items: center; overflow-x: auto; padding-bottom: 0.3rem; margin-bottom: 0.3rem; }
-    .session-tab { padding: 0.2rem 0.7rem; border-radius: 6px; background: #e9ecef; cursor: pointer; white-space: nowrap; font-size: 0.85em; user-select: none; }
+    .session-bar { display: flex; flex-direction: column; align-items: stretch; gap: 0.4rem; padding-bottom: 0.3rem; margin-bottom: 0.3rem; }
+    .session-tab { padding: 0.2rem 0.7rem; border-radius: 6px; background: #e9ecef; cursor: pointer; white-space: normal; font-size: 0.85em; user-select: none; }
     .session-tab.active { background: #495057; color: white; }
 
-    .branch-bar { display: flex; gap: 0.5rem; align-items: center; overflow-x: auto; padding-bottom: 0.3rem; margin-bottom: 0.4rem; border-bottom: 1px dashed #ccc; }
-    .branch-tab { padding: 0.15rem 0.6rem; border-radius: 15px; background: #f1f3f5; cursor: pointer; white-space: nowrap; font-size: 0.8em; border: 1px solid #ced4da; user-select: none; }
+    .branch-bar { display: flex; flex-direction: column; align-items: stretch; gap: 0.4rem; padding-bottom: 0.3rem; margin-bottom: 0.4rem; border-bottom: 1px dashed #ccc; }
+    .branch-tab { padding: 0.15rem 0.6rem; border-radius: 15px; background: #f1f3f5; cursor: pointer; white-space: normal; font-size: 0.8em; border: 1px solid #ced4da; user-select: none; }
     .branch-tab.active { background: #0288d1; color: white; border-color: #0288d1; }
 
     .context-bar {
-      display: flex; gap: 0.6rem; align-items: center; flex-wrap: wrap;
-      background: #f8f9fa; border: 1px solid #e9ecef; padding: 0.4rem 0.8rem;
-      border-radius: 6px; margin-bottom: 0.5rem; font-size: 0.85rem;
+      display: flex; flex-direction: column; gap: 0.5rem; align-items: stretch;
+      background: #f8f9fa; border: 1px solid #e9ecef; padding: 0.5rem;
+      border-radius: 6px; margin-bottom: 0; font-size: 0.85rem;
     }
-    .context-bar select, .context-bar input { margin-bottom: 0; width: auto; height: 32px; padding: 0.2rem 0.5rem; font-size: 0.85rem; display: inline-block; }
-    .context-badge { background: #e0f2f1; color: #00796b; padding: 0.1rem 0.5rem; border-radius: 4px; font-weight: bold; }
+    .context-bar select, .context-bar input { margin-bottom: 0; width: 100%; height: 32px; padding: 0.2rem 0.5rem; font-size: 0.85rem; display: block; }
+    .context-badge { background: #e0f2f1; color: #00796b; padding: 0.1rem 0.5rem; border-radius: 4px; font-weight: bold; align-self: flex-start; }
 
     .attachments-preview { display: flex; gap: 0.5rem; flex-wrap: wrap; margin-bottom: 0.5rem; }
     .attachment-tag { background: #e3f2fd; border: 1px solid #90caf9; padding: 0.2rem 0.5rem; border-radius: 4px; font-size: 0.8em; display: flex; align-items: center; gap: 0.3rem; }
@@ -115,32 +255,31 @@
       margin-bottom: 0; 
       transition: font-size 0.2s; 
     }
+    .input-area {
+      display: flex;
+      flex-direction: column;
+      gap: 0.5rem;
+      padding: 0.8rem;
+      border-top: 1px solid #ddd;
+      background: #fff;
+      flex-shrink: 0;
+    }
+    .input-actions {
+      display: flex;
+      justify-content: flex-end;
+      gap: 0.5rem;
+      align-items: center;
+    }
 
     .project-settings-bar {
       background: #fff3e0; border: 1px solid #ffe0b2; padding: 0.5rem; border-radius: 6px; margin-bottom: 0.5rem; font-size: 0.85em;
-      display: flex; gap: 1rem; align-items: center; flex-wrap: wrap;
+      display: flex; flex-direction: column; gap: 0.6rem; align-items: stretch;
     }
-    .project-settings-bar select { margin-bottom: 0; padding: 0.2rem; height: auto; font-size: 0.9em; }
+    .project-settings-bar label { margin: 0; display: flex; flex-direction: column; gap: 0.2rem; }
+    .project-settings-bar select { margin-bottom: 0; padding: 0.2rem; height: auto; font-size: 0.9em; width: 100%; }
   </style>
 </head>
-<body class="container" v-scope @vue:mounted="init" :style="{ fontSize: data.settings.globalFontSize + 'px' }">
-
-  <nav>
-    <ul><li><strong>MyChat Pro V3 (上下文掌控)</strong></li></ul>
-    <ul>
-      <li>
-        <small>全局字体:</small>
-        <button class="outline secondary" style="padding: 0.2rem 0.5rem;" @click="changeFontSize('global', -1)">A-</button>
-        <button class="outline secondary" style="padding: 0.2rem 0.5rem;" @click="changeFontSize('global', 1)">A+</button>
-      </li>
-      <li>
-        <small>聊天字体:</small>
-        <button class="outline secondary" style="padding: 0.2rem 0.5rem;" @click="changeFontSize('chat', -1)">A-</button>
-        <button class="outline secondary" style="padding: 0.2rem 0.5rem;" @click="changeFontSize('chat', 1)">A+</button>
-      </li>
-      <li><a href="#" role="button" class="outline" @click.prevent="showSettings = true">⚙️ 掌控中心</a></li>
-    </ul>
-  </nav>
+<body v-scope @vue:mounted="init" :style="{ fontSize: data.settings.globalFontSize + 'px' }">
 
   <dialog :open="showSettings">
     <article>
@@ -162,6 +301,7 @@
             <label><input type="checkbox" v-model="exportOpts.providers"> 服务商/Key</label>
             <label><input type="checkbox" v-model="exportOpts.roles"> 角色预设</label>
             <label><input type="checkbox" v-model="exportOpts.mcp"> MCP 插件</label>
+            <label><input type="checkbox" v-model="exportOpts.snippets"> 可复用文本卡片</label>
             <label><input type="checkbox" v-model="exportOpts.history_sessions"> 项目与分支结构</label>
             <label><input type="checkbox" v-model="exportOpts.history_context"> 上下文策略配置</label>
             <label><input type="checkbox" v-model="exportOpts.history_messages"> 聊天消息记录</label>
@@ -270,7 +410,52 @@
     </article>
   </dialog>
 
-  <div class="session-bar">
+  <dialog :open="showSnippetModal">
+    <article>
+      <header>
+        <a href="#" aria-label="Close" class="close" @click.prevent="closeSnippetModal"></a>
+        <strong>{{ editingSnippetId ? '编辑可复用文本' : '新建可复用文本' }}</strong>
+      </header>
+      <label>
+        标题 (留空则自动取文本开头):
+        <input v-model="snippetForm.title" placeholder="卡片标题" style="margin-bottom: 0.5rem;">
+      </label>
+      <label>
+        内容:
+        <textarea v-model="snippetForm.content" rows="8" placeholder="输入可复用的文本内容..." style="margin-bottom: 0.5rem;"></textarea>
+      </label>
+      <footer style="text-align: right;">
+        <button class="secondary outline" @click="closeSnippetModal" style="width: auto; display: inline-block; margin-right: 0.5rem;">取消</button>
+        <button @click="saveSnippet" style="width: auto; display: inline-block;">保存</button>
+      </footer>
+    </article>
+  </dialog>
+
+  <div v-if="selectionToolbar.show" class="selection-toolbar" :style="{ left: selectionToolbar.x + 'px', top: selectionToolbar.y + 'px' }">
+    <button class="outline" @click="copySelectedText" title="复制选中内容">📋 复制</button>
+    <button class="outline" @click="reuseSelectedText" title="存为可复用文本">♻️ 复用</button>
+  </div>
+
+  <div class="app-layout">
+    <aside class="left-sidebar">
+      <nav>
+        <ul><li><strong>MyChat Pro V3 (上下文掌控)</strong></li></ul>
+        <ul>
+          <li>
+            <small>全局字体:</small>
+            <button class="outline secondary" style="padding: 0.2rem 0.5rem;" @click="changeFontSize('global', -1)">A-</button>
+            <button class="outline secondary" style="padding: 0.2rem 0.5rem;" @click="changeFontSize('global', 1)">A+</button>
+          </li>
+          <li>
+            <small>聊天字体:</small>
+            <button class="outline secondary" style="padding: 0.2rem 0.5rem;" @click="changeFontSize('chat', -1)">A-</button>
+            <button class="outline secondary" style="padding: 0.2rem 0.5rem;" @click="changeFontSize('chat', 1)">A+</button>
+          </li>
+          <li><a href="#" role="button" class="outline" @click.prevent="showSettings = true">⚙️ 掌控中心</a></li>
+        </ul>
+      </nav>
+
+      <div class="session-bar">
     <small style="white-space: nowrap;">📁 项目:</small>
     <div v-for="s in data.history" 
          :class="['session-tab', { active: data.settings.activeSessionId === s.id }]"
@@ -328,6 +513,45 @@
     </details>
   </div>
 
+      <div class="context-bar" v-if="currentBranch">
+        <strong style="color: #00796b;">🧠 上下文模式:</strong>
+        <select v-model="currentContextConfig.mode" @change="saveData">
+          <option value="recent_all">全部最近对话轮次</option>
+          <option value="recent_role">按指定角色抽取</option>
+          <option value="manual">手动多选/挑拣</option>
+        </select>
+
+        <template v-if="currentContextConfig.mode === 'recent_all'">
+          <span>最近条数:</span>
+          <input type="number" min="0" max="60" v-model.number="currentContextConfig.recentCount" @change="saveData">
+        </template>
+
+        <template v-if="currentContextConfig.mode === 'recent_role'">
+          <select v-model="currentContextConfig.targetRole" @change="saveData">
+            <option value="user">仅看提问 (User)</option>
+            <option value="assistant">仅看回答 (AI)</option>
+          </select>
+          <span>最近抽取次数:</span>
+          <input type="number" min="1" max="30" v-model.number="currentContextConfig.roleCount" @change="saveData">
+        </template>
+
+        <template v-if="currentContextConfig.mode === 'manual'">
+          <button class="outline secondary" style="padding: 0.1rem 0.4rem; font-size: 0.75em; margin:0;" @click="selectAllManualContext">全选</button>
+          <button class="outline secondary" style="padding: 0.1rem 0.4rem; font-size: 0.75em; margin:0;" @click="clearManualContext">清空</button>
+        </template>
+
+        <span>附件限制(MB):</span>
+        <input type="number" min="1" max="100" v-model.number="currentContextConfig.fileSizeLimit" @change="saveData">
+
+        <div class="context-badge">
+          预计携带 {{ calculatedContextList.length }} 条历史
+        </div>
+      </div>
+
+    </aside>
+
+    <main class="center-chat">
+
   <div class="chat-box" id="chatBox" :style="{ fontSize: data.settings.chatFontSize + 'px' }">
     <div v-if="currentMessages.length === 0" style="color: #888; text-align: center; margin-top: 2rem;">
       <small>暂无对话。发送一条消息开启新的时间线，或通过下方输入框开始。</small>
@@ -372,8 +596,9 @@
         </div>
       </div>
 
-      <div class="msg-actions" v-if="editingMsgIndex !== index && !isGenerating">
+      <div class="msg-actions" v-if="editingMsgIndex !== index">
         <button class="outline" @click="copyMessage(msg.content, $event)">📋 复制</button>
+        <button class="outline" @click="openSnippetModal({ title: '', content: msg.content })" title="存为可复用文本">♻️ 复用</button>
         <button class="outline" @click="forkFromMessage(index)">🌿 从此处派生</button>
         <button class="secondary outline" @click="startEdit(index, msg.content)">编辑</button>
         <button class="contrast outline" @click="deleteMsg(index)">删除</button>
@@ -381,41 +606,24 @@
     </div>
   </div>
 
-  <div class="context-bar" v-if="currentBranch">
-    <strong style="color: #00796b;">🧠 上下文模式:</strong>
-    <select v-model="currentContextConfig.mode" @change="saveData">
-      <option value="recent_all">全部最近对话轮次</option>
-      <option value="recent_role">按指定角色抽取</option>
-      <option value="manual">手动多选/挑拣</option>
-    </select>
 
-    <template v-if="currentContextConfig.mode === 'recent_all'">
-      <span>最近条数:</span>
-      <input type="number" min="0" max="60" style="width: 70px;" v-model.number="currentContextConfig.recentCount" @change="saveData">
-    </template>
-
-    <template v-if="currentContextConfig.mode === 'recent_role'">
-      <select v-model="currentContextConfig.targetRole" @change="saveData">
-        <option value="user">仅看提问 (User)</option>
-        <option value="assistant">仅看回答 (AI)</option>
-      </select>
-      <span>最近抽取次数:</span>
-      <input type="number" min="1" max="30" style="width: 70px;" v-model.number="currentContextConfig.roleCount" @change="saveData">
-    </template>
-
-    <template v-if="currentContextConfig.mode === 'manual'">
-      <button class="outline secondary" style="padding: 0.1rem 0.4rem; font-size: 0.75em; margin:0;" @click="selectAllManualContext">全选</button>
-      <button class="outline secondary" style="padding: 0.1rem 0.4rem; font-size: 0.75em; margin:0;" @click="clearManualContext">清空</button>
-    </template>
-
-    <span>附件限制(MB):</span>
-    <input type="number" min="1" max="100" style="width: 70px;" v-model.number="currentContextConfig.fileSizeLimit" @change="saveData">
-
-    <div class="context-badge">
-      预计携带 {{ calculatedContextList.length }} 条历史
+  <div v-if="pendingAttachments.length > 0" class="attachments-preview">
+    <div v-for="(file, idx) in pendingAttachments" :key="idx" class="attachment-tag">
+      📎 {{ file.name }}
+      <button @click="removeAttachment(idx)" title="移除附件">×</button>
     </div>
+  </div>
 
-    <div style="margin-left: auto; display: flex; gap: 0.5rem; align-items: center;">
+  <div class="input-area">
+    <textarea 
+      v-model="userInput" 
+      class="chat-input-area"
+      placeholder="输入消息... (Enter 换行，Shift+Enter 发送，可拖拽顶部调整高度)" 
+      :disabled="isGenerating"
+      @keydown="handleKeydown"
+      :style="{ fontSize: data.settings.chatFontSize + 'px' }"
+    ></textarea>
+    <div class="input-actions">
       <input type="file" id="file-upload-input" multiple @change="handleFileSelect" style="display: none;">
       <label for="file-upload-input" role="button" class="secondary outline" style="margin-bottom: 0; padding: 0.3rem 0.8rem; font-size: 0.85rem;" title="上传附件">📎 附件</label>
       <div style="display: inline-block; min-width: 150px;">
@@ -427,22 +635,28 @@
     </div>
   </div>
 
-  <div v-if="pendingAttachments.length > 0" class="attachments-preview">
-    <div v-for="(file, idx) in pendingAttachments" :key="idx" class="attachment-tag">
-      📎 {{ file.name }}
-      <button @click="removeAttachment(idx)" title="移除附件">×</button>
-    </div>
-  </div>
+    </main>
 
-  <div class="input-wrapper">
-    <textarea 
-      v-model="userInput" 
-      class="chat-input-area"
-      placeholder="输入消息... (Enter 换行，Shift+Enter 发送，可拖拽顶部调整高度)" 
-      :disabled="isGenerating"
-      @keydown="handleKeydown"
-      :style="{ fontSize: data.settings.chatFontSize + 'px' }"
-    ></textarea>
+    <aside class="right-workspace">
+      <h6>
+        <span>📋 可复用文本</span>
+        <button class="outline secondary" style="padding: 0.15rem 0.5rem; font-size: 0.75em; width: auto; margin: 0;" @click="openSnippetModal()">+ 新建</button>
+      </h6>
+      <div class="snippet-list">
+        <div v-if="data.snippets.length === 0" class="snippet-empty">
+          <small>暂无可复用文本卡片<br>点击右上角“+ 新建”创建</small>
+        </div>
+        <div v-for="(s, idx) in data.snippets" :key="s.id" class="snippet-card">
+          <div class="snippet-card-title">{{ s.title || deriveSnippetTitle(s.content) }}</div>
+          <div class="snippet-card-preview">{{ s.content }}</div>
+          <div class="snippet-card-actions">
+            <button class="outline" style="padding: 0.15rem 0.5rem; font-size: 0.75em; width: auto; margin: 0;" @click="insertSnippetToInput(s.id)" title="追加到输入框">⬇️ 插入</button>
+            <button class="secondary outline" style="padding: 0.15rem 0.5rem; font-size: 0.75em; width: auto; margin: 0;" @click="openSnippetModal(s)" title="编辑">编辑</button>
+            <button class="contrast outline" style="padding: 0.15rem 0.5rem; font-size: 0.75em; width: auto; margin: 0;" @click="deleteSnippet(s.id)" title="删除">删除</button>
+          </div>
+        </div>
+      </div>
+    </aside>
   </div>
 
   <script>
@@ -498,6 +712,7 @@
         { name: "默认助手", prompt: "你是一个有用的AI助手。" }
       ],
       mcpServers: [], // MCP 插件服务列表
+      snippets: [],   // 可复用文本卡片列表
       history: [] // 扁平化的项目列表
     };
     // --- DATA_END ---
@@ -517,6 +732,7 @@
         providers: true, 
         roles: true, 
         mcp: true,
+        snippets: true,
         history_sessions: true, 
         history_context: true, 
         history_messages: true 
@@ -524,6 +740,14 @@
       
       showCopyModal: false,
       copyOpts: { systemPrompt: true, contextConfig: true, messages: false },
+
+      showSnippetModal: false,
+      editingSnippetId: null,
+      snippetForm: { title: "", content: "" },
+
+      selectionToolbar: { show: false, x: 0, y: 0 },
+      selectedText: "",
+      selectionOrigin: { x: 0, y: 0 },
 
       editingMsgIndex: -1,
       editContent: "",
@@ -630,6 +854,7 @@
           if (!localData.settings.defaultContextConfig) localData.settings.defaultContextConfig = JSON.parse(JSON.stringify(DEFAULT_DATA.settings.defaultContextConfig));
           if (localData.settings.defaultContextConfig.fileSizeLimit === undefined) localData.settings.defaultContextConfig.fileSizeLimit = 5;
           if (!localData.mcpServers) localData.mcpServers = [];
+          if (!localData.snippets) localData.snippets = [];
           
           // 迁移旧数据结构 (将 roleName 扁平化到 session)
           if (localData.history && localData.history.length > 0 && localData.history[0].sessions) {
@@ -651,11 +876,16 @@
         this.data.providers = localData.providers || DEFAULT_DATA.providers;
         this.data.roles = localData.roles || DEFAULT_DATA.roles;
         this.data.mcpServers = localData.mcpServers || [];
+        this.data.snippets = localData.snippets || [];
         this.data.history = localData.history || [];
 
         if (this.data.history.length === 0) {
           this.createSession();
         }
+
+        document.addEventListener('mouseup', (e) => this.handleMouseUp(e));
+        document.addEventListener('mousedown', (e) => this.handleMouseDown(e));
+        document.addEventListener('mousemove', (e) => this.handleMouseMove(e));
 
         this.scrollToBottom();
       },
@@ -781,6 +1011,7 @@
         }
       },
       forkFromMessage(index) {
+        if (this.isGenerating) return alert("AI 正在生成回复，请等待完成后再派生分支。");
         const subMessages = JSON.parse(JSON.stringify(this.currentMessages.slice(0, index + 1)));
         const newBid = Date.now();
         const newBranchName = `分支 (分自#${index + 1})`;
@@ -796,6 +1027,7 @@
       },
 
       startEdit(index, content) {
+        if (this.isGenerating) return alert("AI 正在生成回复，请等待完成后再编辑消息。");
         this.editingMsgIndex = index;
         this.editContent = content;
       },
@@ -836,6 +1068,7 @@
         }
       },
       deleteMsg(index) {
+        if (this.isGenerating) return alert("AI 正在生成回复，请等待完成后再删除消息。");
         if(confirm("确定删除这条消息吗？")) {
           this.currentMessages.splice(index, 1);
           this.saveData();
@@ -849,6 +1082,129 @@
           btn.innerText = '✅ 已复制';
           setTimeout(() => btn.innerText = oldText, 2000);
         }).catch(err => alert('复制失败: ' + err));
+      },
+
+      deriveSnippetTitle(content) {
+        if (!content) return "未命名卡片";
+        const firstLine = content.split('\n')[0].trim();
+        const preview = firstLine.slice(0, 30);
+        return (preview + (firstLine.length > 30 ? '...' : '')) || "未命名卡片";
+      },
+      openSnippetModal(snippet) {
+        if (snippet) {
+          this.editingSnippetId = snippet.id;
+          this.snippetForm = { title: snippet.title, content: snippet.content };
+        } else {
+          this.editingSnippetId = null;
+          this.snippetForm = { title: "", content: "" };
+        }
+        this.showSnippetModal = true;
+      },
+      closeSnippetModal() {
+        this.showSnippetModal = false;
+        this.editingSnippetId = null;
+        this.snippetForm = { title: "", content: "" };
+      },
+      saveSnippet() {
+        const title = this.snippetForm.title.trim();
+        const content = this.snippetForm.content;
+        if (!content.trim()) return alert("内容不能为空！");
+        if (this.editingSnippetId) {
+          const s = this.data.snippets.find(x => x.id === this.editingSnippetId);
+          if (s) {
+            s.title = title;
+            s.content = content;
+          }
+        } else {
+          this.data.snippets.push({
+            id: 'snippet_' + Date.now() + '_' + Math.floor(Math.random() * 100000),
+            title: title,
+            content: content
+          });
+        }
+        this.saveData();
+        this.closeSnippetModal();
+      },
+      deleteSnippet(id) {
+        if (!confirm("确定删除这张可复用文本卡片吗？")) return;
+        const idx = this.data.snippets.findIndex(s => s.id === id);
+        if (idx > -1) {
+          this.data.snippets.splice(idx, 1);
+          this.saveData();
+        }
+      },
+      insertSnippetToInput(id) {
+        const s = this.data.snippets.find(x => x.id === id);
+        if (!s) return;
+        const current = this.userInput;
+        const separator = current && current.trim().length > 0 ? '\n\n' : '';
+        this.userInput = current + separator + s.content;
+        this.scrollToBottom();
+      },
+
+      handleMouseUp(e) {
+        if (e.target.closest('.selection-toolbar')) return;
+        // 在弹窗或输入框内释放鼠标时，不要清除选区，避免干扰编辑
+        if (e.target.closest('dialog') || e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA') {
+          return;
+        }
+        const selection = window.getSelection();
+        const text = selection.toString().trim();
+        if (!text) {
+          this.hideSelectionToolbar();
+          return;
+        }
+        const chatBox = document.getElementById('chatBox');
+        if (!chatBox) return;
+        const anchorNode = selection.anchorNode;
+        const focusNode = selection.focusNode;
+        if (!anchorNode || !focusNode) return;
+        if (!chatBox.contains(anchorNode) || !chatBox.contains(focusNode)) {
+          this.hideSelectionToolbar();
+          return;
+        }
+        this.selectedText = text;
+        const range = selection.getRangeAt(0);
+        const rect = range.getBoundingClientRect();
+        const toolbarWidth = 120;
+        let x = rect.left + rect.width / 2 - toolbarWidth / 2;
+        let y = rect.bottom + 8;
+        x = Math.max(8, Math.min(window.innerWidth - toolbarWidth - 8, x));
+        if (y + 50 > window.innerHeight) y = rect.top - 50;
+        this.selectionToolbar = { show: true, x, y };
+        this.selectionOrigin = { x: e.clientX, y: e.clientY };
+      },
+      handleMouseDown(e) {
+        if (e.target.closest('.selection-toolbar')) return;
+        // 在弹窗或输入框内按下鼠标时，不要清除选区，避免输入框丢失焦点
+        if (e.target.closest('dialog') || e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA') {
+          return;
+        }
+        this.hideSelectionToolbar();
+      },
+      handleMouseMove(e) {
+        if (!this.selectionToolbar.show) return;
+        const dx = e.clientX - this.selectionOrigin.x;
+        const dy = e.clientY - this.selectionOrigin.y;
+        if (Math.sqrt(dx * dx + dy * dy) > 250) {
+          this.hideSelectionToolbar();
+        }
+      },
+      hideSelectionToolbar() {
+        this.selectionToolbar.show = false;
+        this.selectedText = "";
+        window.getSelection().removeAllRanges();
+      },
+      copySelectedText() {
+        if (!this.selectedText) return;
+        navigator.clipboard.writeText(this.selectedText).then(() => {
+          this.hideSelectionToolbar();
+        }).catch(err => alert('复制失败: ' + err));
+      },
+      reuseSelectedText() {
+        if (!this.selectedText) return;
+        this.openSnippetModal({ title: '', content: this.selectedText });
+        this.hideSelectionToolbar();
       },
 
       handleFileSelect(event) {
@@ -1330,6 +1686,7 @@
             else this.data.mcpServers.push(newM);
           });
         }
+        if (importedData.snippets) this.data.snippets = importedData.snippets;
         if (importedData.history) this.data.history = importedData.history;
       },
       checkApiKeyExposure(providers) {
@@ -1350,6 +1707,7 @@
         if (this.exportOpts.providers) payload.providers = this.data.providers;
         if (this.exportOpts.roles) payload.roles = this.data.roles;
         if (this.exportOpts.mcp) payload.mcpServers = this.data.mcpServers;
+        if (this.exportOpts.snippets) payload.snippets = this.data.snippets;
         
         if (this.exportOpts.history_sessions) {
           let historyCopy = JSON.parse(JSON.stringify(this.data.history));
