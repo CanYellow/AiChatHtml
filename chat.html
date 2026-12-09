@@ -65,6 +65,22 @@
     }
     .copy-code-btn:hover { background: #666; }
 
+    .btn-spinner {
+      display: inline-block;
+      width: 0.85em;
+      height: 0.85em;
+      border: 2px solid currentColor;
+      border-radius: 50%;
+      border-right-color: transparent;
+      animation: btn-spin 0.75s linear infinite;
+      margin-right: 0.35em;
+      vertical-align: middle;
+      pointer-events: none;
+    }
+    @keyframes btn-spin {
+      to { transform: rotate(360deg); }
+    }
+
     .edit-area { width: 100%; min-height: 100px; margin-bottom: 0.5rem; font-family: inherit; }
     dialog article { max-width: 90vw; max-height: 90vh; overflow-y: auto; width: 1000px; }
     textarea.queue { font-family: monospace; white-space: pre; height: 100px; }
@@ -402,7 +418,12 @@
     <div style="margin-left: auto; display: flex; gap: 0.5rem; align-items: center;">
       <input type="file" id="file-upload-input" multiple @change="handleFileSelect" style="display: none;">
       <label for="file-upload-input" role="button" class="secondary outline" style="margin-bottom: 0; padding: 0.3rem 0.8rem; font-size: 0.85rem;" title="上传附件">📎 附件</label>
-      <button type="button" @click="isGenerating ? stopGeneration() : sendMessage()" :aria-busy="isGenerating" style="margin-bottom: 0; padding: 0.3rem 1rem; font-size: 0.85rem; cursor: pointer;">{{ isGenerating ? '⏹ 停止' : '发送 (Shift+Enter)' }}</button>
+      <div style="display: inline-block; min-width: 150px;">
+        <button v-show="!isGenerating" type="button" @click="sendMessage" style="margin-bottom: 0; padding: 0.3rem 1rem; font-size: 0.85rem; cursor: pointer; width: 100%;">发送 (Shift+Enter)</button>
+        <button v-show="isGenerating" type="button" @click="stopGeneration" style="margin-bottom: 0; padding: 0.3rem 1rem; font-size: 0.85rem; cursor: pointer; width: 100%;">
+          <span class="btn-spinner" aria-hidden="true"></span>停止
+        </button>
+      </div>
     </div>
   </div>
 
