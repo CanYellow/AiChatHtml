@@ -402,7 +402,7 @@
     <div style="margin-left: auto; display: flex; gap: 0.5rem; align-items: center;">
       <input type="file" id="file-upload-input" multiple @change="handleFileSelect" style="display: none;">
       <label for="file-upload-input" role="button" class="secondary outline" style="margin-bottom: 0; padding: 0.3rem 0.8rem; font-size: 0.85rem;" title="上传附件">📎 附件</label>
-      <button @click="isGenerating ? stopGeneration() : sendMessage()" :aria-busy="isGenerating" style="margin-bottom: 0; padding: 0.3rem 1rem; font-size: 0.85rem;">{{ isGenerating ? '⏹ 停止' : '发送 (Shift+Enter)' }}</button>
+      <button type="button" @click="isGenerating ? stopGeneration() : sendMessage()" :aria-busy="isGenerating" style="margin-bottom: 0; padding: 0.3rem 1rem; font-size: 0.85rem; cursor: pointer;">{{ isGenerating ? '⏹ 停止' : '发送 (Shift+Enter)' }}</button>
     </div>
   </div>
 
@@ -486,6 +486,7 @@
       userInput: '',
       isGenerating: false,
       abortController: null,
+      stopRequested: false,
       showSettings: false,
       isImporting: false,
       pendingAttachments: [],
@@ -864,6 +865,7 @@
       },
 
       stopGeneration() {
+        this.stopRequested = true;
         if (this.abortController) {
           this.abortController.abort();
         }
@@ -1022,13 +1024,15 @@
         }
 
         this.isGenerating = true;
+        this.stopRequested = false;
+        this.abortController = new AbortController();
 
         try {
           // 循环机制：若模型发起工具调用，执行工具后自动进入下一轮请求，直到给出最终文本答复
           let continueConversation = true;
           let maxToolRounds = 5; // 防止无限死循环
 
-          while (continueConversation && maxToolRounds-- > 0) {
+          while (continueConversation && !this.stopRequested && maxToolRounds-- > 0) {
             continueConversation = false;
 
             // 构造上下文（支持携带 tool_calls 和 tool 响应消息，保留所有原始字段以兼容 Gemini 等严格模型）
@@ -1063,8 +1067,6 @@
               stream: true
             };
             if (tools.length > 0) payload.tools = tools;
-
-            this.abortController = new AbortController();
 
             const response = await fetch(`${targetProvider.url}/chat/completions`, {
               method: 'POST',
@@ -1169,6 +1171,9 @@
               }
             }
 
+            // 用户已点击停止，不再继续处理（包括工具调用）
+            if (this.stopRequested) break;
+
             // 流结束，检查是否存在有效的 tool_calls
             if (accumulatedToolCalls.length > 0 && accumulatedToolCalls[0].function.name) {
               aiMsg.tool_calls = accumulatedToolCalls;
@@ -1205,6 +1210,9 @@
 
               this.saveData();
 
+              // 用户已点击停止，不再进入下一轮请求
+              if (this.stopRequested) break;
+
               // 标志位设为 true，继续让 AI 结合工具执行结果生成最终自然语言回复
               continueConversation = true;
             }
@@ -1222,6 +1230,7 @@
           }
         } finally {
           this.isGenerating = false;
+          this.stopRequested = false;
           this.abortController = null;
           this.saveData();
           this.scrollToBottom();
