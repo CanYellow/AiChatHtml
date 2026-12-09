@@ -1283,6 +1283,18 @@
         }
         if (importedData.history) this.data.history = importedData.history;
       },
+      checkApiKeyExposure(providers) {
+        const keys = (providers || []).filter(p => p.key && p.key.trim());
+        if (keys.length === 0) return true;
+        const keyList = keys.map(p => {
+          const k = p.key.trim();
+          const masked = k.length > 3 ? k.slice(0, 3) + '***' : '***';
+          return `• ${p.name}: ${masked}`;
+        }).join('\n');
+        const msg = `⚠️ 安全警告\n\n导出内容中包含 ${keys.length} 个 API Key，继续导出可能导致密钥泄露或被他人滥用。\n\n涉及的服务商：\n${keyList}\n\n请点击“确定”同意继续导出，或点击“取消”终止导出。`;
+        return confirm(msg);
+      },
+
       exportData() {
         const payload = {};
         if (this.exportOpts.settings) payload.settings = this.data.settings;
@@ -1301,6 +1313,10 @@
           payload.history = historyCopy;
         }
 
+        if (payload.providers && payload.providers.some(p => p.key && p.key.trim())) {
+          if (!this.checkApiKeyExposure(payload.providers)) return;
+        }
+
         const blob = new Blob([JSON.stringify(payload, null, 2)], { type: "application/json" });
         const url = URL.createObjectURL(blob);
         const a = document.createElement('a');
@@ -1311,6 +1327,7 @@
       },
       
       exportSelfHTML() {
+        if (!this.checkApiKeyExposure(this.data.providers)) return;
         try {
           const currentDataStr = JSON.stringify(this.data, null, 2);
           const regex = /(\/\/ --- DATA_START ---\s*const DEFAULT_DATA = )[\s\S]*?(;\s*\/\/ --- DATA_END ---)/;
