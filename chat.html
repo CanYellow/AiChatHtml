@@ -1917,11 +1917,15 @@
           if (!this.checkApiKeyExposure(payload.providers)) return;
         }
 
+        const defaultName = `mychat_v3_${new Date().toISOString().slice(0,10)}.json`;
+        const customName = prompt("请输入导出文件名：", defaultName);
+        if (!customName) return;
+
         const blob = new Blob([JSON.stringify(payload, null, 2)], { type: "application/json" });
         const url = URL.createObjectURL(blob);
         const a = document.createElement('a');
         a.href = url;
-        a.download = `mychat_v3_${new Date().toISOString().slice(0,10)}.json`;
+        a.download = customName;
         document.body.appendChild(a); a.click();
         setTimeout(() => { document.body.removeChild(a); URL.revokeObjectURL(url); }, 100);
       },
@@ -1937,11 +1941,15 @@
             return p1 + currentDataStr + p2;
           });
           
+          const defaultName = `mychat_pro_v3_backup_${new Date().toISOString().slice(0,10)}.html`;
+          const customName = prompt("请输入导出文件名：", defaultName);
+          if (!customName) return;
+
           const blob = new Blob([newHtml], { type: "text/html;charset=utf-8" });
           const url = URL.createObjectURL(blob);
           const a = document.createElement('a');
           a.href = url;
-          a.download = `mychat_pro_v3_backup_${new Date().toISOString().slice(0,10)}.html`;
+          a.download = customName;
           document.body.appendChild(a); 
           a.click();
           setTimeout(() => { document.body.removeChild(a); URL.revokeObjectURL(url); }, 100);
