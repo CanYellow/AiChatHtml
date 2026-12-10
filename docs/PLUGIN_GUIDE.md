@@ -99,10 +99,12 @@ const payload = { model: "...", messages: [...], tools: tools };
 - 通过修改 `data.snippets` 数组增删改卡片。
 - 通过 `insertSnippetToInput(id)` 将卡片内容插入输入框。
 - 可扩展 `deriveSnippetTitle()` 的标题生成规则。
+- 可通过 `filteredSnippets` 计算属性或修改 `snippetSearchQuery` / `snippetFilterTags` 影响卡片展示。
 
 **注意事项：**
 - 新增卡片必须包含唯一 `id`，建议使用 `snippet_` + 时间戳 + 随机数。
 - 卡片标题允许为空，空标题时由 `deriveSnippetTitle()` 自动派生。
+- 标签以字符串数组形式存储于 `tags` 字段，编辑时以空格分隔输入。
 - 插件不应直接操作右侧工作区 DOM，而应通过修改 `data.snippets` 驱动视图。
 
 ### 4.4 UI 扩展与交互插件开发规范

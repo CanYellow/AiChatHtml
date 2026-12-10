@@ -95,7 +95,8 @@
 {
   "id": "string",
   "title": "string",
-  "content": "string"
+  "content": "string",
+  "tags": ["string"] // 标签数组，编辑时以空格分隔输入
 }
 ],
 "history": [ // 扁平化的项目列表
@@ -140,10 +141,11 @@
 - **项目复制**：`executeCopySession` 根据 `copyOpts` 的勾选状态，决定是否保留专属系统提示词、上下文策略、分支及消息历史。
 
 ### 5.3 可复用文本系统 (Snippet System)
-- **数据结构**：`data.snippets` 数组，元素为 `{ id, title, content }`。
+- **数据结构**：`data.snippets` 数组，元素为 `{ id, title, content, tags }`。`tags` 为字符串数组，在编辑弹窗中以空格分隔输入。
 - **标题派生**：`deriveSnippetTitle(content)` 取内容第一行前 30 字符，超长则追加 `...`。
-- **编辑浮窗**：`openSnippetModal(snippet)` / `closeSnippetModal()` / `saveSnippet()` 管理弹窗状态。
+- **编辑浮窗**：`openSnippetModal(snippet)` / `closeSnippetModal()` / `saveSnippet()` 管理弹窗状态，新增标签输入框。
 - **插入输入框**：`insertSnippetToInput(id)` 将卡片内容追加到 `userInput`，若输入框已有内容则自动添加 `\n\n` 分隔。
+- **标签筛选与全文检索**：右侧工作区提供 `snippetSearchQuery` 全文检索与 `snippetFilterTags` 多标签筛选，通过 `filteredSnippets` 计算属性驱动卡片列表。
 - **数据流转**：导出/导入时通过 `exportOpts.snippets` 和 `mergeData` 中的 `snippets` 字段处理。
 
 ### 5.4 划词工具条 (Selection Toolbar)
