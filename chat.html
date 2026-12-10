@@ -641,6 +641,9 @@
           <details v-if="msg.reasoning_content" style="margin-bottom: 0.5rem; font-size: 0.9em; color: #666;">
             <summary style="cursor: pointer;">🤔 思考过程</summary>
             <div v-html="renderMD(msg.reasoning_content)" style="padding: 0.5rem; background: #e0e0e0; border-radius: 4px; margin-top: 0.5rem;"></div>
+            <div style="text-align: right; margin-top: 0.3rem;">
+              <button class="outline secondary" style="padding: 0.15rem 0.5rem; font-size: 0.85em; width: auto; margin: 0;" @click.prevent="collapseReasoning($event)">↑ 收起思考过程</button>
+            </div>
           </details>
           <div v-if="isGenerating && msg.content === '' && msg.reasoning_content === '' && index === currentMessages.length - 1" style="color: #888; font-style: italic; padding: 0.5rem 0;">请稍等...</div>
           <div v-else v-html="renderMD(msg.content)"></div>
@@ -1790,6 +1793,10 @@
         this.saveData();
       },
       renderMD(text) { return marked.parse(text || ''); },
+      collapseReasoning(event) {
+        const details = event.target.closest('details');
+        if (details) details.open = false;
+      },
       scrollToBottom() {
         setTimeout(() => {
           const box = document.getElementById('chatBox');
