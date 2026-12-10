@@ -1612,7 +1612,7 @@
             continueConversation = false;
 
             // 构造上下文（支持携带 tool_calls 和 tool 响应消息，保留所有原始字段以兼容 Gemini 等严格模型）
-            const finalContext = this.calculatedContextList.map(m => {
+            const finalContext = this.computeContextList(messages, contextConfig).map(m => {
               const msgObj = { role: m.role, content: m.content || "" };
               if (m.tool_calls) {
                 // 浅拷贝并保留所有模型返回的附加字段（如 thought_signature）
@@ -1624,12 +1624,13 @@
 
             // 新增 AI 占位消息
             const aiMsgRaw = { id: this.generateMsgId(), role: 'assistant', content: '', reasoning_content: '' };
-            this.currentMessages.push(aiMsgRaw);
+            messages.push(aiMsgRaw);
             // 获取响应式代理对象，否则直接修改 aiMsgRaw 不会触发视图更新
-            const aiMsg = this.currentMessages[this.currentMessages.length - 1];
+            const aiMsg = messages[messages.length - 1];
             
-            if (this.currentContextConfig.mode === 'manual') {
-              this.currentContextConfig.manualSelectedIds.push(aiMsg.id);
+            if (contextConfig.mode === 'manual') {
+              if (!contextConfig.manualSelectedIds) contextConfig.manualSelectedIds = [];
+              contextConfig.manualSelectedIds.push(aiMsg.id);
             }
             this.saveData();
             this.scrollToBottom();
