@@ -176,6 +176,26 @@
 - **执行**：导出时，将当前内存中的 `this.data` 序列化为 JSON，使用正则表达式替换掉 `PRISTINE_HTML` 中 `// --- DATA_START ---` 和 `// --- DATA_END ---` 之间的默认数据，生成一个包含最新数据的全新 HTML 文件。
 - **安全警告**：`checkApiKeyExposure()` 在导出前检测 providers 中是否包含 API Key，并要求用户确认。
 
+### 5.9 并行项目提问 (Parallel Project Query)
+
+为了支持跨项目对比与批量探索，系统支持**并行项目提问**模式。
+
+#### 设计目标
+- 允许用户一次性向多个项目（可绑定不同模型、角色、系统提示词）发送同一问题。
+- 各项目独立运行 AI 流式请求，互不阻塞。
+- 结果以并列面板展示，方便横向对比不同模型或角色的回答差异。
+
+#### 关键机制
+- **任务队列**：将用户输入复制为多个独立请求任务，每个任务携带对应项目的 `providerName`、`roleName`、`systemPrompt` 与 `activeMcpIds`。
+- **并发控制**：使用独立的 `fetch` 与 `AbortController` 并发执行，总控面板可一键停止全部请求。
+- **结果聚合**：每个项目的回答写入临时对比视图，保留项目名、模型名、角色名与完整回复。
+- **上下文隔离**：并行提问不修改任何项目的真实分支历史，仅作为一次性探测；用户可将满意的回答一键「收藏」到当前项目或保存为可复用文本卡片。
+
+#### 边界约束
+- 并行模式为只读探测，禁止写入被测项目的 `messages`。
+- 若某项目未配置 API Key，则跳过并给出提示。
+- 最大并发数建议限制为 5，避免浏览器同时打开过多连接。
+
 ---
 
 ## 6. 开发规范与准绳 (Development Guidelines)
@@ -241,3 +261,81 @@
 - **不要在仓库或文档中提交真实的密码哈希、API Key、域名等敏感信息。**
 - 若使用 `file_server`，请确保 Caddy 对 `/var/www/chat` 目录有读取权限。
 - 若使用反向代理到本地端口，请确保该端口仅监听 `127.0.0.1`，避免绕过 Caddy 直接访问。
+
+### 7.5 GitHub Pages 公开主页
+除了私有服务器部署，也可以利用 GitHub Pages 快速发布项目主页与在线体验入口。
+
+#### 文件结构
+- `docs/index.html`：项目宣传页与入口。
+- `docs/chat.html`：实际的应用文件（或根目录 `chat.html`，需相应调整首页链接）。
+
+#### 启用步骤
+1. 进入仓库 **Settings → Pages**。
+2. Source 选择 **Deploy from a branch**。
+3. Branch 选择 `main`，文件夹选择 `/docs`，点击 **Save**。
+4. 等待约 1 分钟后，访问 `https://<你的用户名>.github.io/<仓库名>/`。
+
+#### 安全提示
+- GitHub Pages 是公开访问的，**切勿在导出的 HTML 或仓库中提交真实 API Key**。
+- 若需限制访问，建议仅在私有网络或受控服务器上部署，并配合 Caddy 的 Basic Auth。
+
+
+
+如何使用ssh上传文件
+
+124.220.100.222
+scp chat.html CYsWork:/var/www/chat
+
+
+nc -zv 124.220.100.222 8080
+
+
+curl -v http://124.220.100.222 8080
+
+
+
+Status: active
+
+To                         Action      From
+--                         ------      ----
+22/tcp                     ALLOW       Anywhere
+80/tcp                     ALLOW       Anywhere
+443/tcp                    ALLOW       Anywhere
+3003                       ALLOW       Anywhere
+3006/tcp                   ALLOW       Anywhere
+22/tcp (v6)                ALLOW       Anywhere (v6)
+80/tcp (v6)                ALLOW       Anywhere (v6)
+443/tcp (v6)               ALLOW       Anywhere (v6)
+3003 (v6)                  ALLOW       Anywhere (v6)
+3006/tcp (v6)              ALLOW       Anywhere (v6)
+
+ubuntu@VM-0-3-ubuntu:/var/www$ sudo vi /etc/caddy/Caddyfile
+ubuntu@VM-0-3-ubuntu:/var/www$ sudo caddy reload --config /etc/caddy/Caddyfile
+2026/12/10 09:37:38.238 INFO    using config from file  {"file": "/etc/caddy/Caddyfile"}
+2026/12/10 09:37:38.240 INFO    adapted config to JSON  {"adapter": "caddyfile"}
+ubuntu@VM-0-3-ubuntu:/var/www$ sudo ss -tlnp | grep caddy
+LISTEN 0      4096       127.0.0.1:2019      0.0.0.0:*    users:(("caddy",pid=132408,fd=7))
+LISTEN 0      4096               *:3003            *:*    users:(("caddy",pid=132408,fd=8))
+LISTEN 0      4096               *:8080            *:*    users:(("caddy",pid=132408,fd=13))
+LISTEN 0      4096               *:80              *:*    users:(("caddy",pid=132408,fd=9))
+ubuntu@VM-0-3-ubuntu:/var/www$
+
+
+(base) ➜  AIchathtml git:(main) ✗ curl -v http://124.220.100.222 8080
+*   Trying 124.220.100.222:80...
+* Connected to 124.220.100.222 (124.220.100.222) port 80 (#0)
+> GET / HTTP/1.1
+> Host: 124.220.100.222
+> User-Agent: curl/7.81.0
+> Accept: */*
+>
+* Mark bundle as not supporting multiuse
+< HTTP/1.1 308 Permanent Redirect
+< Connection: close
+< Location: https://124.220.100.222/
+< Server: Caddy
+< Date: Thu, 10 Dec 2026 09:44:57 GMT
+< Content-Length: 0
+<
+* Closing connection 0
+*   Trying 0.0.31.144:80...

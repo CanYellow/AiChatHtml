@@ -817,17 +817,45 @@
     };
     marked.setOptions({ renderer });
 
+    // 兼容辅助函数：优先使用 navigator.clipboard，不支持时回退到 document.execCommand
+    async function copyToClipboard(text) {
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        await navigator.clipboard.writeText(text);
+        return true;
+      }
+      const textarea = document.createElement('textarea');
+      textarea.value = text;
+      textarea.style.position = 'fixed';
+      textarea.style.left = '-9999px';
+      textarea.style.top = '-9999px';
+      document.body.appendChild(textarea);
+      textarea.focus();
+      textarea.select();
+      try {
+        const success = document.execCommand('copy');
+        document.body.removeChild(textarea);
+        return success;
+      } catch (err) {
+        document.body.removeChild(textarea);
+        return false;
+      }
+    }
+
     document.addEventListener('click', (e) => {
       if (e.target && e.target.classList.contains('copy-code-btn')) {
         const wrapper = e.target.closest('.code-block-wrapper');
         if (wrapper) {
           const codeEl = wrapper.querySelector('code');
           if (codeEl) {
-            navigator.clipboard.writeText(codeEl.innerText).then(() => {
-              const oldText = e.target.innerText;
-              e.target.innerText = '✅ 已复制';
-              setTimeout(() => e.target.innerText = oldText, 2000);
-            }).catch(err => alert('复制失败: ' + err));
+            copyToClipboard(codeEl.innerText).then(success => {
+              if (success) {
+                const oldText = e.target.innerText;
+                e.target.innerText = '✅ 已复制';
+                setTimeout(() => e.target.innerText = oldText, 2000);
+              } else {
+                alert('复制失败：当前环境不支持剪贴板操作');
+              }
+            });
           }
         }
       }
@@ -864,9 +892,7 @@
     PetiteVue.createApp({
       data: JSON.parse(JSON.stringify(DEFAULT_DATA)),
       userInput: '',
-      isGenerating: false,
-      abortController: null,
-      stopRequested: false,
+      activeGenerations: {},
       showSettings: false,
       isImporting: false,
       pendingAttachments: [],
@@ -929,6 +955,10 @@
       get currentContextConfig() {
         return this.currentBranch ? this.currentBranch.contextConfig : this.data.settings.defaultContextConfig;
       },
+      get isGenerating() {
+        if (!this.currentSession || !this.currentBranch) return false;
+        return !!this.activeGenerations[this.currentSession.id + ':' + this.currentBranch.id];
+      },
 
       get allSnippetTags() {
         const tagSet = new Set();
@@ -957,11 +987,8 @@
         });
       },
 
-      get calculatedContextList() {
-        const msgs = this.currentMessages;
+      computeContextList(msgs, cfg) {
         if (!msgs || msgs.length === 0) return [];
-        const cfg = this.currentContextConfig;
-
         if (cfg.mode === 'recent_all') {
           const count = Math.max(0, parseInt(cfg.recentCount) || 0);
           return msgs.slice(-count);
@@ -983,6 +1010,9 @@
           return msgs.filter(m => selectedSet.has(m.id));
         }
         return msgs;
+      },
+      get calculatedContextList() {
+        return this.computeContextList(this.currentMessages, this.currentContextConfig);
       },
 
       isMessageInCalculatedContext(id, index) {
@@ -1251,12 +1281,16 @@
       },
 
       copyMessage(content, event) {
-        navigator.clipboard.writeText(content).then(() => {
-          const btn = event.target;
-          const oldText = btn.innerText;
-          btn.innerText = '✅ 已复制';
-          setTimeout(() => btn.innerText = oldText, 2000);
-        }).catch(err => alert('复制失败: ' + err));
+        copyToClipboard(content).then(success => {
+          if (success) {
+            const btn = event.target;
+            const oldText = btn.innerText;
+            btn.innerText = '✅ 已复制';
+            setTimeout(() => btn.innerText = oldText, 2000);
+          } else {
+            alert('复制失败：当前环境不支持剪贴板操作');
+          }
+        });
       },
 
       deriveSnippetTitle(content) {
@@ -1383,9 +1417,10 @@
       },
       copySelectedText() {
         if (!this.selectedText) return;
-        navigator.clipboard.writeText(this.selectedText).then(() => {
-          this.hideSelectionToolbar();
-        }).catch(err => alert('复制失败: ' + err));
+        copyToClipboard(this.selectedText).then(success => {
+          if (success) this.hideSelectionToolbar();
+          else alert('复制失败：当前环境不支持剪贴板操作');
+        });
       },
       reuseSelectedText() {
         if (!this.selectedText) return;
@@ -1428,9 +1463,12 @@
       },
 
       stopGeneration() {
-        this.stopRequested = true;
-        if (this.abortController) {
-          this.abortController.abort();
+        if (!this.currentSession || !this.currentBranch) return;
+        const key = this.currentSession.id + ':' + this.currentBranch.id;
+        const gen = this.activeGenerations[key];
+        if (gen) {
+          gen.stopRequested = true;
+          if (gen.abortController) gen.abortController.abort();
         }
       },
 
@@ -1521,8 +1559,9 @@
       },
 
       // 调用指定名称的 MCP 工具
-      async executeMcpTool(toolName, args) {
-        const activeIds = this.currentSession.activeMcpIds || [];
+      async executeMcpTool(toolName, args, session) {
+        session = session || this.currentSession;
+        const activeIds = session.activeMcpIds || [];
         const targetMcp = this.data.mcpServers.find(m => 
           activeIds.includes(m.id) && m.tools && m.tools.some(t => t.function.name === toolName)
         );
@@ -1570,36 +1609,43 @@
       },
 
       async triggerAiStream() {
+        const session = this.currentSession;
+        const branch = this.currentBranch;
+        if (!session || !branch) return alert("未找到当前项目或分支！");
         const targetProvider = this.currentProvider;
         if (!targetProvider) return alert("未找到当前项目配置的服务商！");
 
-        const activeSystemPrompt = (this.currentSession && this.currentSession.systemPrompt.trim()) 
-                                   ? this.currentSession.systemPrompt 
-                                   : (this.currentRole ? this.currentRole.prompt : "");
+        const messages = branch.messages;
+        const contextConfig = branch.contextConfig;
+        const currentRole = this.currentRole;
+        const activeSystemPrompt = session.systemPrompt.trim()
+                                   ? session.systemPrompt
+                                   : (currentRole ? currentRole.prompt : "");
 
         // 收集可用 MCP 工具
         let tools = [];
-        if (this.currentSession.activeMcpIds && this.currentSession.activeMcpIds.length > 0) {
-          this.currentSession.activeMcpIds.forEach(mcpId => {
+        if (session.activeMcpIds && session.activeMcpIds.length > 0) {
+          session.activeMcpIds.forEach(mcpId => {
             const mcp = this.data.mcpServers.find(m => m.id === mcpId);
             if (mcp && mcp.tools) tools = tools.concat(mcp.tools);
           });
         }
 
-        this.isGenerating = true;
-        this.stopRequested = false;
-        this.abortController = new AbortController();
+        const genKey = session.id + ':' + branch.id;
+        if (this.activeGenerations[genKey]) return;
+        const abortController = new AbortController();
+        this.activeGenerations[genKey] = { abortController, stopRequested: false };
 
         try {
           // 循环机制：若模型发起工具调用，执行工具后自动进入下一轮请求，直到给出最终文本答复
           let continueConversation = true;
           let maxToolRounds = 5; // 防止无限死循环
 
-          while (continueConversation && !this.stopRequested && maxToolRounds-- > 0) {
+          while (continueConversation && !this.activeGenerations[genKey].stopRequested && maxToolRounds-- > 0) {
             continueConversation = false;
 
             // 构造上下文（支持携带 tool_calls 和 tool 响应消息，保留所有原始字段以兼容 Gemini 等严格模型）
-            const finalContext = this.calculatedContextList.map(m => {
+            const finalContext = this.computeContextList(messages, contextConfig).map(m => {
               const msgObj = { role: m.role, content: m.content || "" };
               if (m.tool_calls) {
                 // 浅拷贝并保留所有模型返回的附加字段（如 thought_signature）
@@ -1611,12 +1657,13 @@
 
             // 新增 AI 占位消息
             const aiMsgRaw = { id: this.generateMsgId(), role: 'assistant', content: '', reasoning_content: '' };
-            this.currentMessages.push(aiMsgRaw);
+            messages.push(aiMsgRaw);
             // 获取响应式代理对象，否则直接修改 aiMsgRaw 不会触发视图更新
-            const aiMsg = this.currentMessages[this.currentMessages.length - 1];
+            const aiMsg = messages[messages.length - 1];
             
-            if (this.currentContextConfig.mode === 'manual') {
-              this.currentContextConfig.manualSelectedIds.push(aiMsg.id);
+            if (contextConfig.mode === 'manual') {
+              if (!contextConfig.manualSelectedIds) contextConfig.manualSelectedIds = [];
+              contextConfig.manualSelectedIds.push(aiMsg.id);
             }
             this.saveData();
             this.scrollToBottom();
@@ -1635,7 +1682,7 @@
               method: 'POST',
               headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${targetProvider.key}` },
               body: JSON.stringify(payload),
-              signal: this.abortController.signal
+              signal: abortController.signal
             });
 
             if (!response.ok) throw new Error(`HTTP ${response.status}: ${await response.text()}`);
@@ -1735,7 +1782,7 @@
             }
 
             // 用户已点击停止，不再继续处理（包括工具调用）
-            if (this.stopRequested) break;
+            if (this.activeGenerations[genKey].stopRequested) break;
 
             // 流结束，检查是否存在有效的 tool_calls
             if (accumulatedToolCalls.length > 0 && accumulatedToolCalls[0].function.name) {
@@ -1753,7 +1800,7 @@
                 let callResultText = "";
                 try {
                   const parsedArgs = tc.function.arguments ? JSON.parse(tc.function.arguments) : {};
-                  callResultText = await this.executeMcpTool(tc.function.name, parsedArgs);
+                  callResultText = await this.executeMcpTool(tc.function.name, parsedArgs, session);
                 } catch (err) {
                   callResultText = `Error: ${err.message}`;
                 }
@@ -1765,16 +1812,16 @@
                   tool_call_id: tc.id,
                   content: callResultText
                 };
-                this.currentMessages.push(toolMsg);
-                if (this.currentContextConfig.mode === 'manual') {
-                  this.currentContextConfig.manualSelectedIds.push(toolMsg.id);
+                messages.push(toolMsg);
+                if (contextConfig.mode === 'manual') {
+                  contextConfig.manualSelectedIds.push(toolMsg.id);
                 }
               }
 
               this.saveData();
 
               // 用户已点击停止，不再进入下一轮请求
-              if (this.stopRequested) break;
+              if (this.activeGenerations[genKey].stopRequested) break;
 
               // 标志位设为 true，继续让 AI 结合工具执行结果生成最终自然语言回复
               continueConversation = true;
@@ -1783,18 +1830,16 @@
         } catch (error) {
           if (error.name === 'AbortError') {
             // 用户主动中断，移除空的 AI 占位消息（若已产生部分内容则保留）
-            const lastMsg = this.currentMessages[this.currentMessages.length - 1];
+            const lastMsg = messages[messages.length - 1];
             if (lastMsg && lastMsg.role === 'assistant' && !lastMsg.content && !lastMsg.reasoning_content && !lastMsg.tool_calls) {
-              this.currentMessages.pop();
+              messages.pop();
             }
           } else {
-            const lastMsg = this.currentMessages[this.currentMessages.length - 1];
+            const lastMsg = messages[messages.length - 1];
             if (lastMsg) lastMsg.content += `\n\n**请求异常:** ${error.message}`;
           }
         } finally {
-          this.isGenerating = false;
-          this.stopRequested = false;
-          this.abortController = null;
+          delete this.activeGenerations[genKey];
           this.saveData();
           this.scrollToBottom();
         }
