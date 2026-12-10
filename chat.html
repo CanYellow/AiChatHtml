@@ -628,12 +628,21 @@
 
       <div v-if="editingMsgIndex !== index" :class="['msg', msg.role, { 'in-context': isMessageInCalculatedContext(msg.id, index) }]">
         <div v-if="isMessageInCalculatedContext(msg.id, index) && msg.role !== 'user'" class="context-tag">⚡ 已挂载入上下文</div>
-        <div v-if="msg.role === 'user'" style="white-space: pre-wrap;">{{ msg.content }}</div>
+        <details v-if="msg.role === 'user'" open style="margin-bottom: 0;">
+          <summary style="cursor: pointer;">👤 用户输入</summary>
+          <div style="padding-top: 0.5rem; white-space: pre-wrap;">{{ msg.content }}</div>
+          <div style="text-align: right; margin-top: 0.3rem;">
+            <button class="outline secondary" style="padding: 0.15rem 0.5rem; font-size: 0.85em; width: auto; margin: 0;" @click.prevent="collapseReasoning($event)">↑ 收起用户输入</button>
+          </div>
+        </details>
         <!-- 针对 tool 返回结果，默认使用折叠面板避免刷屏 -->
         <div v-else-if="msg.role === 'tool'">
           <details>
             <summary style="cursor: pointer; font-weight: bold;">🔧 工具返回数据 (点击查看详情)</summary>
             <pre style="margin-top: 0.5rem; max-height: 200px; overflow-y: auto;"><code>{{ msg.content }}</code></pre>
+            <div style="text-align: right; margin-top: 0.3rem;">
+              <button class="outline secondary" style="padding: 0.15rem 0.5rem; font-size: 0.85em; width: auto; margin: 0;" @click.prevent="collapseReasoning($event)">↑ 收起工具数据</button>
+            </div>
           </details>
         </div>
         <!-- 增加一层 div 隔离 v-html，防止 Petite-Vue 在切换 v-if 时因内部 DOM 结构被破坏而报 removeChild 错误 -->
@@ -645,8 +654,16 @@
               <button class="outline secondary" style="padding: 0.15rem 0.5rem; font-size: 0.85em; width: auto; margin: 0;" @click.prevent="collapseReasoning($event)">↑ 收起思考过程</button>
             </div>
           </details>
-          <div v-if="isGenerating && msg.content === '' && msg.reasoning_content === '' && index === currentMessages.length - 1" style="color: #888; font-style: italic; padding: 0.5rem 0;">请稍等...</div>
-          <div v-else v-html="renderMD(msg.content)"></div>
+          <template v-if="isGenerating && msg.content === '' && msg.reasoning_content === '' && index === currentMessages.length - 1">
+            <div style="color: #888; font-style: italic; padding: 0.5rem 0;">请稍等...</div>
+          </template>
+          <details v-else open style="margin-bottom: 0;">
+            <summary style="cursor: pointer;">🤖 AI 答复</summary>
+            <div v-html="renderMD(msg.content)" style="padding-top: 0.5rem;"></div>
+            <div style="text-align: right; margin-top: 0.3rem;">
+              <button class="outline secondary" style="padding: 0.15rem 0.5rem; font-size: 0.85em; width: auto; margin: 0;" @click.prevent="collapseReasoning($event)">↑ 收起 AI 答复</button>
+            </div>
+          </details>
         </div>
       </div>
       
