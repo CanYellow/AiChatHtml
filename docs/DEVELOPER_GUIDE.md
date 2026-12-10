@@ -201,3 +201,43 @@
 - **严禁**在代码中硬编码任何个人的 API Key 或敏感信息。
 - **严禁**破坏 `window.PRISTINE_HTML` 的捕获逻辑，否则自繁殖功能将失效。
 - **严禁**在生成期间直接修改当前分支的消息列表（必须通过 `isGenerating` 保护）。
+
+---
+
+## 7. 部署指南 (Deployment)
+
+### 7.1 部署方式
+`chat.html` 是一个纯静态单文件应用，可直接通过任意 Web 服务器托管。推荐使用 **Caddy**，因为它能自动处理 HTTPS 证书，并原生支持 HTTP Basic Auth。
+
+### 7.2 安全访问：HTTP Basic Auth
+由于 `chat.html` 包含本地数据管理界面，直接暴露到公网存在风险。建议在 Caddy 层增加 HTTP Basic Auth，实现“零代码改动”的访问控制。
+
+基本配置思路：
+- 使用 `caddy hash-password` 生成密码哈希。
+- 在 Caddyfile 的站点块中添加 `basicauth` 指令。
+- 将 `chat.html` 放置到服务器目录（如 `/var/www/chat`），通过 `file_server` 提供；或反向代理到本地已启动的静态服务器。
+
+完整示例请参考 `docs/Caddyfile.example`。该示例中所有敏感信息均使用占位符，请根据实际情况替换。
+
+### 7.3 操作步骤
+1. 将 `chat.html` 上传到服务器的目标目录，例如 `/var/www/chat/chat.html`。
+2. 生成 Basic Auth 密码哈希（交互式输入密码，避免在命令行中暴露明文）：
+
+   ```bash
+   caddy hash-password
+   ```
+
+3. 编辑 Caddyfile，新增一个站点块并配置 `basicauth` 与静态文件服务。
+4. 验证配置并重新加载 Caddy：
+
+   ```bash
+   sudo caddy validate --config /etc/caddy/Caddyfile
+   sudo caddy reload --config /etc/caddy/Caddyfile
+   ```
+
+5. 通过浏览器访问对应域名，输入用户名和密码验证访问控制是否生效。
+
+### 7.4 注意事项
+- **不要在仓库或文档中提交真实的密码哈希、API Key、域名等敏感信息。**
+- 若使用 `file_server`，请确保 Caddy 对 `/var/www/chat` 目录有读取权限。
+- 若使用反向代理到本地端口，请确保该端口仅监听 `127.0.0.1`，避免绕过 Caddy 直接访问。

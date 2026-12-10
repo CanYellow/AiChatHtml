@@ -1,0 +1,23 @@
+# 示例：为 chat.html 增加独立站点与 HTTP Basic Auth
+# 请根据实际域名、路径和密码哈希替换以下内容。
+# 注意：本文件仅作参考，不要直接将含敏感信息的配置提交到仓库。
+
+chat.example.com {
+    # HTTP Basic Auth
+    basicauth {
+        # 用户名：admin
+        # 密码哈希：使用 `caddy hash-password` 生成后替换 <your-hashed-password>
+        admin <your-hashed-password>
+    }
+
+    encode zstd gzip
+
+    # 方案 A：Caddy 直接托管静态文件（推荐）
+    root * /var/www/chat
+    file_server {
+        index chat.html
+    }
+
+    # 方案 B：反向代理到本地已启动的静态服务器（二选一）
+    # reverse_proxy localhost:8080
+}
