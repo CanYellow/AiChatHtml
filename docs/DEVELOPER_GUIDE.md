@@ -107,6 +107,17 @@
   "roleName": "string", // 项目专属角色
   "activeMcpIds": ["string"], // 项目挂载的 MCP 插件 ID 列表
   "systemPrompt": "string", // 项目专属提示词
+  "requestParams": { // 项目专属 OpenAI 兼容请求参数
+    "temperature": "number",
+    "top_p": "number",
+    "max_tokens": "number | null",
+    "presence_penalty": "number",
+    "frequency_penalty": "number",
+    "stop": ["string"],
+    "reasoning_effort": "string (low/medium/high | 空)",
+    "thinking_budget": "number | null", // 思考预算 token 数，兼容 SiliconFlow 等推理模型
+    "response_format_type": "string (text | json_object)"
+  },
   "activeBranchId": "number",
   "branches": [ // 项目下的分支列表
     {
@@ -117,7 +128,25 @@
         {
           "id": "string",
           "role": "user | assistant",
-          "content": "string"
+          "content": "string",
+          "attachments": [ // 用户消息的附件列表（可选）
+            {
+              "name": "string",
+              "content": "string"
+            }
+          ],
+          "startTime": "number (timestamp)", // AI 消息开始生成时间
+          "reasoningStartTime": "number (timestamp | null)", // 首个思考内容到达时间
+          "reasoningEndTime": "number (timestamp | null)", // 思考内容结束时间（首个正式内容到达或流结束）
+          "firstContentTime": "number (timestamp | null)", // 首个正式内容到达时间
+          "endTime": "number (timestamp | null)", // 生成结束时间
+          "elapsed": "number", // 当前已运行毫秒数（仅生成中有效）
+          "reasoningElapsed": "number (null)", // 思考历时毫秒
+          "firstContentElapsed": "number (null)", // 首字耗时毫秒
+          "totalElapsed": "number (null)", // 总耗时毫秒
+          "inputTokens": "number (null)", // 输入 token 数
+          "reasoningTokens": "number (null)", // 思考 token 数
+          "answerTokens": "number (null)" // 答案 token 数
         }
       ]
     }
@@ -169,12 +198,45 @@
 - **文件读取**：`handleFileSelect(event)` 使用 `FileReader.readAsText()` 读取文本文件。
 - **大小限制**：按 `currentContextConfig.fileSizeLimit`（MB）过滤。
 - **二进制保护**：若内容包含 `\x00`，则替换为 `[二进制文件，无法提取文本内容]`。
-- **发送拼接**：`sendMessage()` 将附件内容拼接在用户输入之前。
+- **独立存储**：`sendMessage()` 不再将附件拼接到 `content` 字符串中，而是作为 `attachments` 数组独立存储在用户消息对象里。
+- **UI 折叠展示**：用户消息中的附件默认以折叠面板形式展示，不挤占正文空间；点击可展开查看每个附件的名称和内容。
+- **编辑兼容**：编辑用户消息时，正文和附件均可独立修改；保存时同时更新 `content` 与 `attachments`，分叉/派生逻辑 unchanged。
+- **API 重组**：`triggerAiStream()` 通过 `formatMessageForApi()` 在发起请求前将 `attachments` 重新拼接到 `content` 中，确保大模型接收到的输入与旧版本一致。
+- **旧数据迁移**：`init()` 与 `mergeData()` 中通过 `migrateAttachmentsFromContent()` 将旧版 `content` 中的 `【附件: 名称】` 标记解析为新的 `attachments` 结构。
+
+### 5.11 项目级请求参数 (Project-level Request Parameters)
+- **设计目的**：不同厂商/模型对 OpenAI 兼容 API 的支持差异较大，部分模型在默认载荷下会陷入长时间思考而不输出答案。通过项目级参数配置，用户可针对每个项目独立调整生成行为。
+- **可配置参数**：
+  - `temperature`：采样温度，默认 0.7。
+  - `top_p`：核采样，默认 1。
+  - `max_tokens`：最大生成 token 数，默认 4096，留空则不发送。
+  - `presence_penalty`：存在惩罚，默认 0。
+  - `frequency_penalty`：频率惩罚，默认 0。
+  - `stop`：停止序列数组，每行一个。
+  - `reasoning_effort`：推理努力程度（OpenAI o1 系列等），默认空字符串表示不发送，避免非推理模型报错。
+  - `thinking_budget`：思考预算 token 数（SiliconFlow 等推理模型常用），默认 `null` 表示不发送，避免非推理模型报错。
+  - `response_format_type`：响应格式，默认 `text`，可选 `json_object`。
+- **兼容性处理**：`triggerAiStream()` 合并参数时，仅将非空/有效值写入 payload。`max_tokens` 与 `thinking_budget` 留空/为 `null` 时不发送，避免与非推理模型或仅支持 `max_completion_tokens` 的厂商冲突。
+- **默认值恢复**：提供“恢复默认值”按钮，一键重置为 `DEFAULT_REQUEST_PARAMS`。
 
 ### 5.8 自繁殖机制 (Self-Replication)
 - **原理**：在页面加载时，将原始的 HTML 结构保存在 `window.PRISTINE_HTML` 中。
 - **执行**：导出时，将当前内存中的 `this.data` 序列化为 JSON，使用正则表达式替换掉 `PRISTINE_HTML` 中 `// --- DATA_START ---` 和 `// --- DATA_END ---` 之间的默认数据，生成一个包含最新数据的全新 HTML 文件。
 - **安全警告**：`checkApiKeyExposure()` 在导出前检测 providers 中是否包含 API Key，并要求用户确认。
+
+### 5.10 答复计时与 Token 统计 (Response Timing & Token Stats)
+- **启动时机**：`triggerAiStream()` 创建 AI 占位消息时记录 `startTime`，并启动 100ms 间隔的计时器更新 `elapsed`。
+- **思考历时**：当流式响应首次收到 `delta.reasoning_content` 时记录 `reasoningStartTime`；当首个正式内容到达或流结束时记录 `reasoningEndTime` 与 `reasoningElapsed`。
+- **首字耗时**：当流式响应首次收到非思考内容（`delta.content`）时，记录 `firstContentTime` 与 `firstContentElapsed`。
+- **结束耗时**：每个 AI 消息流结束时记录 `endTime` 与 `totalElapsed`；生成正常结束、用户停止或异常时，在 `finally` 块中做兜底清理并清除计时器。
+- **Token 统计**：解析流式帧中的 `data.usage`，分别记录 `inputTokens`、`reasoningTokens`、`answerTokens`；若接口未返回 usage，则在流结束时通过 `estimateTokens()` 按字符数做粗略估算兜底。
+- **多项目支持**：每个项目/分支的生成使用独立的 `genKey`，`activeGenerations[genKey]` 中保存各自的 `aiMsg` 与 `timer`，互不干扰。
+- **UI 展示**：在 AI 答复气泡顶部同一行显示计时与 token 标签：
+  - 等待首字期间显示“等待首字 X.Xs”。
+  - 思考期间显示“思考中 X.Xs | 已运行 X.Xs”。
+  - 正式内容生成期间显示“首字 X.Xs | 思考 X.Xs | 已运行 X.Xs”。
+  - 结束后同时显示“总 X.Xs | 思考 X.Xs | 首字 X.Xs | 📝 输入/思考/答案 tokens”。
+- **数据清理**：`init()` 中对上次未正常结束的消息补录 `endTime` 与 `totalElapsed`，避免 reload 后显示 stale 时间。
 
 ### 5.9 并行项目提问 (Parallel Project Query)
 
@@ -214,6 +276,8 @@
   - `mcpServers` 不存在时初始化为空数组。
   - `snippets` 不存在时初始化为空数组。
   - `settings.defaultContextConfig.fileSizeLimit` 不存在时设置为 5。
+  - 用户消息的 `attachments` 不存在时视为空数组，旧数据需迁移解析。
+  - 项目的 `requestParams` 不存在时初始化为 `DEFAULT_REQUEST_PARAMS` 的深拷贝。
 - **历史结构迁移**：将旧的按角色分组的 history 结构扁平化为项目列表，并为每个 session 填充 `providerName`、`roleName`、`activeMcpIds`。
 
 ### 6.4 严禁行为

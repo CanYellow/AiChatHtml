@@ -389,19 +389,17 @@
           默认总条数 (用户+AI):
           <input type="number" min="0" max="100" v-model.number="data.settings.defaultContextConfig.recentCount" @change="saveData">
         </label>
-        <template v-if="data.settings.defaultContextConfig.mode === 'recent_role'">
-          <label>
-            目标角色:
-            <select v-model="data.settings.defaultContextConfig.targetRole" @change="saveData">
-              <option value="user">仅用户发言 (User)</option>
-              <option value="assistant">仅模型答复 (AI)</option>
-            </select>
-          </label>
-          <label>
-            最近抽取次数:
-            <input type="number" min="1" max="50" v-model.number="data.settings.defaultContextConfig.roleCount" @change="saveData">
-          </label>
-        </template>
+        <label v-if="data.settings.defaultContextConfig.mode === 'recent_role'">
+          目标角色:
+          <select v-model="data.settings.defaultContextConfig.targetRole" @change="saveData">
+            <option value="user">仅用户发言 (User)</option>
+            <option value="assistant">仅模型答复 (AI)</option>
+          </select>
+        </label>
+        <label v-if="data.settings.defaultContextConfig.mode === 'recent_role'">
+          最近抽取次数:
+          <input type="number" min="1" max="50" v-model.number="data.settings.defaultContextConfig.roleCount" @change="saveData">
+        </label>
         <label>
           默认附件大小限制 (MB):
           <input type="number" min="1" max="100" v-model.number="data.settings.defaultContextConfig.fileSizeLimit" @change="saveData">
@@ -574,6 +572,59 @@
     </details>
   </div>
 
+  <div v-if="currentSession" style="margin-bottom: 0.5rem; flex-shrink: 0;">
+    <details>
+      <summary style="font-size: 0.85em; color: #555; cursor: pointer; user-select: none;">🎛️ 当前项目请求参数 (点击展开)</summary>
+      <div style="margin-top: 0.5rem; padding: 0.5rem; background: #fff; border: 1px solid #e0e0e0; border-radius: 6px; font-size: 0.85em;">
+        <label style="margin-bottom: 0.4rem;">
+          Temperature (0-2):
+          <input type="number" min="0" max="2" step="0.1" v-model.number="currentSession.requestParams.temperature" @change="saveData">
+        </label>
+        <label style="margin-bottom: 0.4rem;">
+          Top P (0-1):
+          <input type="number" min="0" max="1" step="0.1" v-model.number="currentSession.requestParams.top_p" @change="saveData">
+        </label>
+        <label style="margin-bottom: 0.4rem;">
+          Max Tokens (留空则不限制):
+          <input type="number" min="1" max="65536" step="1" v-model.number="currentSession.requestParams.max_tokens" @change="saveData">
+        </label>
+        <label style="margin-bottom: 0.4rem;">
+          Presence Penalty (-2~2):
+          <input type="number" min="-2" max="2" step="0.1" v-model.number="currentSession.requestParams.presence_penalty" @change="saveData">
+        </label>
+        <label style="margin-bottom: 0.4rem;">
+          Frequency Penalty (-2~2):
+          <input type="number" min="-2" max="2" step="0.1" v-model.number="currentSession.requestParams.frequency_penalty" @change="saveData">
+        </label>
+        <label style="margin-bottom: 0.4rem;">
+          Reasoning Effort (空=不发送):
+          <select v-model="currentSession.requestParams.reasoning_effort" @change="saveData">
+            <option value="">不发送</option>
+            <option value="low">low</option>
+            <option value="medium">medium</option>
+            <option value="high">high</option>
+          </select>
+        </label>
+        <label style="margin-bottom: 0.4rem;">
+          Thinking Budget (思考预算 token 数，空=不发送):
+          <input type="number" min="1" max="100000" step="1" v-model.number="currentSession.requestParams.thinking_budget" @change="saveData">
+        </label>
+        <label style="margin-bottom: 0.4rem;">
+          Response Format:
+          <select v-model="currentSession.requestParams.response_format_type" @change="saveData">
+            <option value="text">text</option>
+            <option value="json_object">json_object</option>
+          </select>
+        </label>
+        <div style="margin-bottom: 0.4rem;">
+          <div style="margin-bottom: 0.2rem;">Stop Sequences (每行一个):</div>
+          <textarea v-model="stopSequencesText" @change="saveStopSequences" rows="2" placeholder="输入停止词，每行一个" style="font-size: 0.85em; margin-bottom: 0;"></textarea>
+        </div>
+        <button class="outline secondary" style="padding: 0.15rem 0.5rem; font-size: 0.75em; width: 100%; margin: 0;" @click="resetRequestParams">恢复默认值</button>
+      </div>
+    </details>
+  </div>
+
       <div class="context-bar" v-if="currentBranch">
         <strong style="color: #00796b;">🧠 上下文模式:</strong>
         <select v-model="currentContextConfig.mode" @change="saveData">
@@ -582,24 +633,18 @@
           <option value="manual">手动多选/挑拣</option>
         </select>
 
-        <template v-if="currentContextConfig.mode === 'recent_all'">
-          <span>最近条数:</span>
-          <input type="number" min="0" max="60" v-model.number="currentContextConfig.recentCount" @change="saveData">
-        </template>
+        <span v-if="currentContextConfig.mode === 'recent_all'">最近条数:</span>
+        <input v-if="currentContextConfig.mode === 'recent_all'" type="number" min="0" max="60" v-model.number="currentContextConfig.recentCount" @change="saveData">
 
-        <template v-if="currentContextConfig.mode === 'recent_role'">
-          <select v-model="currentContextConfig.targetRole" @change="saveData">
-            <option value="user">仅看提问 (User)</option>
-            <option value="assistant">仅看回答 (AI)</option>
-          </select>
-          <span>最近抽取次数:</span>
-          <input type="number" min="1" max="30" v-model.number="currentContextConfig.roleCount" @change="saveData">
-        </template>
+        <select v-if="currentContextConfig.mode === 'recent_role'" v-model="currentContextConfig.targetRole" @change="saveData">
+          <option value="user">仅看提问 (User)</option>
+          <option value="assistant">仅看回答 (AI)</option>
+        </select>
+        <span v-if="currentContextConfig.mode === 'recent_role'">最近抽取次数:</span>
+        <input v-if="currentContextConfig.mode === 'recent_role'" type="number" min="1" max="30" v-model.number="currentContextConfig.roleCount" @change="saveData">
 
-        <template v-if="currentContextConfig.mode === 'manual'">
-          <button class="outline secondary" style="padding: 0.1rem 0.4rem; font-size: 0.75em; margin:0;" @click="selectAllManualContext">全选</button>
-          <button class="outline secondary" style="padding: 0.1rem 0.4rem; font-size: 0.75em; margin:0;" @click="clearManualContext">清空</button>
-        </template>
+        <button v-if="currentContextConfig.mode === 'manual'" class="outline secondary" style="padding: 0.1rem 0.4rem; font-size: 0.75em; margin:0;" @click="selectAllManualContext">全选</button>
+        <button v-if="currentContextConfig.mode === 'manual'" class="outline secondary" style="padding: 0.1rem 0.4rem; font-size: 0.75em; margin:0;" @click="clearManualContext">清空</button>
 
         <span>附件限制(MB):</span>
         <input type="number" min="1" max="100" v-model.number="currentContextConfig.fileSizeLimit" @change="saveData">
@@ -630,7 +675,14 @@
         <div v-if="isMessageInCalculatedContext(msg.id, index) && msg.role !== 'user'" class="context-tag">⚡ 已挂载入上下文</div>
         <details v-if="msg.role === 'user'" open style="margin-bottom: 0;">
           <summary style="cursor: pointer;">👤 用户输入</summary>
-          <div style="padding-top: 0.5rem; white-space: pre-wrap;">{{ msg.content }}</div>
+          <div v-if="msg.content" style="padding-top: 0.5rem; white-space: pre-wrap;">{{ msg.content }}</div>
+          <details v-if="msg.attachments && msg.attachments.length > 0" style="margin-top: 0.5rem; background: #f5f5f5; border-radius: 4px; padding: 0.5rem;">
+            <summary style="cursor: pointer; font-size: 0.9em;">📎 附件 ({{ msg.attachments.length }} 个)</summary>
+            <div v-for="(att, attIdx) in msg.attachments" :key="attIdx" style="margin-top: 0.5rem; padding: 0.5rem; background: #fff; border: 1px solid #e0e0e0; border-radius: 4px;">
+              <div style="font-weight: bold; font-size: 0.85em; margin-bottom: 0.3rem;">{{ att.name }}</div>
+              <pre style="margin: 0; max-height: 200px; overflow-y: auto; white-space: pre-wrap; word-break: break-word;"><code>{{ att.content }}</code></pre>
+            </div>
+          </details>
           <div style="text-align: right; margin-top: 0.3rem;">
             <button class="outline secondary" style="padding: 0.15rem 0.5rem; font-size: 0.85em; width: auto; margin: 0;" @click.prevent="collapseReasoning($event)">↑ 收起用户输入</button>
           </div>
@@ -647,6 +699,21 @@
         </div>
         <!-- 增加一层 div 隔离 v-html，防止 Petite-Vue 在切换 v-if 时因内部 DOM 结构被破坏而报 removeChild 错误 -->
         <div v-else>
+          <div v-if="msg.startTime" style="font-size: 0.75em; color: #666; margin-bottom: 0.4rem;">
+            <span v-if="msg.totalElapsed !== null">
+              <span>⏱️ 总 {{ (msg.totalElapsed / 1000).toFixed(1) }}s</span>
+              <span v-if="msg.reasoningElapsed !== null">| 思考 {{ (msg.reasoningElapsed / 1000).toFixed(1) }}s</span>
+              <span v-if="msg.firstContentElapsed !== null">| 首字 {{ (msg.firstContentElapsed / 1000).toFixed(1) }}s</span>
+              <span v-if="msg.inputTokens !== null">| 📝 {{ msg.inputTokens }} / {{ msg.reasoningTokens || 0 }} / {{ msg.answerTokens || 0 }} tokens</span>
+            </span>
+            <span v-else>
+              <span v-if="msg.firstContentElapsed !== null">⏱️ 首字 {{ (msg.firstContentElapsed / 1000).toFixed(1) }}s</span>
+              <span v-else-if="msg.reasoningElapsed !== null">⏱️ 思考中 {{ (msg.reasoningElapsed / 1000).toFixed(1) }}s</span>
+              <span v-else>⏱️ 等待首字 {{ (msg.elapsed / 1000).toFixed(1) }}s</span>
+              <span v-if="msg.reasoningElapsed !== null && msg.firstContentElapsed !== null">| 思考 {{ (msg.reasoningElapsed / 1000).toFixed(1) }}s</span>
+              <span v-if="msg.firstContentElapsed !== null || msg.reasoningElapsed !== null">| 已运行 {{ (msg.elapsed / 1000).toFixed(1) }}s</span>
+            </span>
+          </div>
           <details v-if="msg.reasoning_content" style="margin-bottom: 0.5rem; font-size: 0.9em; color: #666;">
             <summary style="cursor: pointer;">🤔 思考过程</summary>
             <div v-html="renderMD(msg.reasoning_content)" style="padding: 0.5rem; background: #e0e0e0; border-radius: 4px; margin-top: 0.5rem;"></div>
@@ -654,9 +721,7 @@
               <button class="outline secondary" style="padding: 0.15rem 0.5rem; font-size: 0.85em; width: auto; margin: 0;" @click.prevent="collapseReasoning($event)">↑ 收起思考过程</button>
             </div>
           </details>
-          <template v-if="isGenerating && msg.content === '' && msg.reasoning_content === '' && index === currentMessages.length - 1">
-            <div style="color: #888; font-style: italic; padding: 0.5rem 0;">请稍等...</div>
-          </template>
+          <div v-if="isGenerating && msg.content === '' && msg.reasoning_content === '' && index === currentMessages.length - 1" style="color: #888; font-style: italic; padding: 0.5rem 0;">请稍等...</div>
           <details v-else open style="margin-bottom: 0;">
             <summary style="cursor: pointer;">🤖 AI 答复</summary>
             <div v-html="renderMD(msg.content)" style="padding-top: 0.5rem;"></div>
@@ -669,6 +734,17 @@
       
       <div v-else :class="['msg', msg.role]">
         <textarea v-model="editContent" class="edit-area"></textarea>
+        <div v-if="msg.role === 'user'" style="margin-bottom: 0.5rem;">
+          <details open style="background: #f8f9fa; border: 1px solid #e9ecef; border-radius: 6px; padding: 0.5rem;">
+            <summary style="cursor: pointer; font-size: 0.9em; font-weight: bold;">📎 编辑附件 ({{ editAttachments.length }} 个)</summary>
+            <div v-for="(att, attIdx) in editAttachments" :key="attIdx" style="margin-top: 0.5rem; padding: 0.5rem; background: #fff; border: 1px solid #e0e0e0; border-radius: 4px;">
+              <input v-model="att.name" placeholder="附件名称" style="margin-bottom: 0.3rem; font-size: 0.85em;">
+              <textarea v-model="att.content" rows="3" placeholder="附件内容" style="margin-bottom: 0.3rem; font-size: 0.85em;"></textarea>
+              <button class="outline contrast" style="width: auto; padding: 0.15rem 0.5rem; font-size: 0.75em; margin: 0;" @click="removeEditAttachment(attIdx)">删除附件</button>
+            </div>
+            <button class="outline secondary" style="width: auto; padding: 0.2rem 0.6rem; font-size: 0.8em; margin-top: 0.5rem;" @click="addEditAttachment">+ 添加附件</button>
+          </details>
+        </div>
         <div style="display: flex; gap: 0.5rem; justify-content: flex-end; flex-wrap: wrap;">
           <button class="secondary outline" style="width: auto; padding: 0.2rem 0.6rem; font-size: 0.8em;" @click="cancelEdit">取消</button>
           <button class="outline" style="width: auto; padding: 0.2rem 0.6rem; font-size: 0.8em;" @click="saveEditDirect(index)">直接覆盖修改</button>
@@ -681,7 +757,7 @@
         <button class="outline" @click="copyMessage(msg.content, $event)">📋 复制</button>
         <button class="outline" @click="openSnippetModal({ title: '', content: msg.content })" title="存为可复用文本">♻️ 复用</button>
         <button class="outline" @click="forkFromMessage(index)">🌿 从此处派生</button>
-        <button class="secondary outline" @click="startEdit(index, msg.content)">编辑</button>
+        <button class="secondary outline" @click="startEdit(index, msg)">编辑</button>
         <button class="contrast outline" @click="deleteMsg(index)">删除</button>
       </div>
     </div>
@@ -887,6 +963,19 @@
       snippets: [],   // 可复用文本卡片列表
       history: [] // 扁平化的项目列表
     };
+
+    // 每个项目可独立配置的 OpenAI 兼容请求参数
+    const DEFAULT_REQUEST_PARAMS = {
+      temperature: 0.7,
+      top_p: 1,
+      max_tokens: 4096,
+      presence_penalty: 0,
+      frequency_penalty: 0,
+      stop: [],
+      reasoning_effort: "", // 空字符串表示不发送，可选 low/medium/high
+      thinking_budget: null, // 思考预算 token 数，null 表示不发送（兼容 SiliconFlow 等推理模型）
+      response_format_type: "text" // text 或 json_object
+    };
     // --- DATA_END ---
 
     PetiteVue.createApp({
@@ -924,10 +1013,55 @@
 
       editingMsgIndex: -1,
       editContent: "",
+      editAttachments: [],
+
+      get stopSequencesText() {
+        if (!this.currentSession || !this.currentSession.requestParams.stop) return "";
+        return this.currentSession.requestParams.stop.join('\n');
+      },
 
       // 辅助方法：生成带随机数的唯一 ID，防止循环中生成重复 ID 导致 Vue 渲染崩溃
       generateMsgId() {
         return 'msg_' + Date.now() + '_' + Math.floor(Math.random() * 100000);
+      },
+
+      // 将消息格式化为 API 请求格式：把独立存储的附件重新拼接到 content 中
+      formatMessageForApi(msg) {
+        let text = msg.content || '';
+        if (msg.attachments && msg.attachments.length > 0) {
+          const attText = msg.attachments.map(a => `【附件: ${a.name}】\n${a.content}`).join('\n\n');
+          text = attText + (text ? '\n\n' + text : '');
+        }
+        return { role: msg.role, content: text };
+      },
+
+      // 迁移旧数据：将 content 中以标记形式存在的附件解析为 attachments 数组
+      migrateAttachmentsFromContent(content) {
+        const parts = content.split(/(?=【附件:\s*[^】]+】)/);
+        if (!parts[0].match(/^【附件:\s*([^】]+)】/)) {
+          return { content, attachments: [] };
+        }
+        const attachments = [];
+        let remainingContent = '';
+        for (const part of parts) {
+          const match = part.match(/^【附件:\s*([^】]+)】\s*([\s\S]*)$/);
+          if (match) {
+            attachments.push({ name: match[1].trim(), content: match[2].trim() });
+          } else {
+            remainingContent = part.trim();
+          }
+        }
+        return { content: remainingContent, attachments };
+      },
+
+      // 粗略估算 token 数（用于接口未返回 usage 时的兜底）
+      estimateTokens(text) {
+        if (!text) return 0;
+        let tokens = 0;
+        for (const char of text) {
+          tokens += (char.charCodeAt(0) > 127) ? 1 : 0.25;
+        }
+        return Math.ceil(tokens);
       },
 
       get currentSession() {
@@ -950,7 +1084,7 @@
         return b;
       },
       get currentMessages() {
-        return this.currentBranch ? this.currentBranch.messages : [];
+        return this.currentBranch && this.currentBranch.messages ? this.currentBranch.messages : [];
       },
       get currentContextConfig() {
         return this.currentBranch ? this.currentBranch.contextConfig : this.data.settings.defaultContextConfig;
@@ -1069,17 +1203,46 @@
                 s.roleName = roleGroup.roleName;
                 s.providerName = localData.settings.defaultProviderName || (localData.providers[0] ? localData.providers[0].name : "");
                 s.activeMcpIds = [];
+                s.requestParams = JSON.parse(JSON.stringify(DEFAULT_REQUEST_PARAMS));
                 flatHistory.push(s);
               });
             });
             localData.history = flatHistory;
             localData.settings.activeSessionId = flatHistory[0]?.id;
           }
+
+          // 为旧项目补全 requestParams 字段
+          if (localData.history) {
+            localData.history.forEach(s => {
+              if (!s.requestParams) s.requestParams = JSON.parse(JSON.stringify(DEFAULT_REQUEST_PARAMS));
+              if (s.requestParams.stop === undefined) s.requestParams.stop = [];
+              if (s.requestParams.reasoning_effort === undefined) s.requestParams.reasoning_effort = "";
+              if (s.requestParams.thinking_budget === undefined) s.requestParams.thinking_budget = null;
+              if (s.requestParams.response_format_type === undefined) s.requestParams.response_format_type = "text";
+            });
+          }
+
+          // 迁移旧消息中的附件格式（将 content 中的附件标记解析为 attachments 字段）
+          if (localData.history) {
+            localData.history.forEach(session => {
+              session.branches.forEach(branch => {
+                branch.messages.forEach(msg => {
+                  if (msg.role === 'user' && !msg.attachments && msg.content) {
+                    const migrated = this.migrateAttachmentsFromContent(msg.content);
+                    if (migrated.attachments.length > 0) {
+                      msg.content = migrated.content;
+                      msg.attachments = migrated.attachments;
+                    }
+                  }
+                });
+              });
+            });
+          }
         }
         
         Object.assign(this.data.settings, localData.settings || {});
-        this.data.providers = localData.providers || DEFAULT_DATA.providers;
-        this.data.roles = localData.roles || DEFAULT_DATA.roles;
+        this.data.providers = localData.providers ? JSON.parse(JSON.stringify(localData.providers)) : JSON.parse(JSON.stringify(DEFAULT_DATA.providers));
+        this.data.roles = localData.roles ? JSON.parse(JSON.stringify(localData.roles)) : JSON.parse(JSON.stringify(DEFAULT_DATA.roles));
         this.data.mcpServers = localData.mcpServers || [];
         this.data.snippets = localData.snippets || [];
         this.data.history = localData.history || [];
@@ -1087,6 +1250,18 @@
         if (this.data.history.length === 0) {
           this.createSession();
         }
+
+        // 清理上次运行中未正常结束的计时消息，避免 reload 后显示 stale 的等待时间
+        this.data.history.forEach(session => {
+          session.branches.forEach(branch => {
+            branch.messages.forEach(msg => {
+              if (msg.role === 'assistant' && msg.startTime && !msg.endTime) {
+                msg.endTime = Date.now();
+                msg.totalElapsed = msg.endTime - msg.startTime;
+              }
+            });
+          });
+        });
 
         document.addEventListener('mouseup', (e) => this.handleMouseUp(e));
         document.addEventListener('mousedown', (e) => this.handleMouseDown(e));
@@ -1117,6 +1292,7 @@
           roleName: this.data.roles[0]?.name || "",
           activeMcpIds: [],
           systemPrompt: "",
+          requestParams: JSON.parse(JSON.stringify(DEFAULT_REQUEST_PARAMS)),
           activeBranchId: bid,
           branches: [{ 
             id: bid, 
@@ -1156,6 +1332,7 @@
           roleName: sourceSession.roleName,
           activeMcpIds: JSON.parse(JSON.stringify(sourceSession.activeMcpIds || [])),
           systemPrompt: this.copyOpts.systemPrompt ? sourceSession.systemPrompt : "",
+          requestParams: sourceSession.requestParams ? JSON.parse(JSON.stringify(sourceSession.requestParams)) : JSON.parse(JSON.stringify(DEFAULT_REQUEST_PARAMS)),
           activeBranchId: newBranches[0].id,
           branches: newBranches
         };
@@ -1231,17 +1408,37 @@
         this.scrollToBottom();
       },
 
-      startEdit(index, content) {
+      startEdit(index, msg) {
         if (this.isGenerating) return alert("AI 正在生成回复，请等待完成后再编辑消息。");
         this.editingMsgIndex = index;
-        this.editContent = content;
+        this.editContent = msg.content || '';
+        this.editAttachments = msg.attachments ? JSON.parse(JSON.stringify(msg.attachments)) : [];
       },
       cancelEdit() {
         this.editingMsgIndex = -1;
         this.editContent = "";
+        this.editAttachments = [];
+      },
+      addEditAttachment() {
+        this.editAttachments.push({ name: '新附件.txt', content: '' });
+      },
+      removeEditAttachment(idx) {
+        this.editAttachments.splice(idx, 1);
+      },
+      saveStopSequences() {
+        if (!this.currentSession) return;
+        const lines = this.stopSequencesText.split('\n').map(s => s.trim()).filter(s => s);
+        this.currentSession.requestParams.stop = lines;
+        this.saveData();
+      },
+      resetRequestParams() {
+        if (!this.currentSession) return;
+        this.currentSession.requestParams = JSON.parse(JSON.stringify(DEFAULT_REQUEST_PARAMS));
+        this.saveData();
       },
       saveEditDirect(index) {
         this.currentMessages[index].content = this.editContent;
+        this.currentMessages[index].attachments = JSON.parse(JSON.stringify(this.editAttachments));
         this.cancelEdit();
         this.saveData();
       },
@@ -1254,7 +1451,8 @@
         clonedMessages.push({
           id: this.generateMsgId(),
           role: this.currentMessages[index].role,
-          content: this.editContent
+          content: this.editContent,
+          attachments: JSON.parse(JSON.stringify(this.editAttachments))
         });
 
         this.currentSession.branches.push({
@@ -1585,16 +1783,12 @@
           alert("请先在掌控中心配置 API Key！"); this.showSettings = true; return;
         }
 
-        let finalInput = this.userInput;
-        if (this.pendingAttachments.length > 0) {
-          const attachmentText = this.pendingAttachments.map(f => `【附件: ${f.name}】\n${f.content}`).join('\n\n');
-          finalInput = attachmentText + (finalInput ? '\n\n' + finalInput : '');
-          this.pendingAttachments = [];
-        }
-
+        const finalInput = this.userInput;
+        const attachments = this.pendingAttachments.length > 0 ? JSON.parse(JSON.stringify(this.pendingAttachments)) : [];
+        this.pendingAttachments = [];
         this.userInput = '';
 
-        const userMsg = { id: this.generateMsgId(), role: 'user', content: finalInput };
+        const userMsg = { id: this.generateMsgId(), role: 'user', content: finalInput, attachments: attachments };
         this.currentMessages.push(userMsg);
         
         if (this.currentContextConfig.mode === 'manual') {
@@ -1645,8 +1839,8 @@
             continueConversation = false;
 
             // 构造上下文（支持携带 tool_calls 和 tool 响应消息，保留所有原始字段以兼容 Gemini 等严格模型）
-            const finalContext = this.computeContextList(messages, contextConfig).map(m => {
-              const msgObj = { role: m.role, content: m.content || "" };
+            let finalContext = this.computeContextList(messages, contextConfig).map(m => {
+              const msgObj = this.formatMessageForApi(m);
               if (m.tool_calls) {
                 // 浅拷贝并保留所有模型返回的附加字段（如 thought_signature）
                 msgObj.tool_calls = m.tool_calls.map(tc => ({ ...tc }));
@@ -1655,11 +1849,48 @@
               return msgObj;
             });
 
+            // 确保当前用户发送的最后一条消息一定被包含在最终上下文中
+            const lastUserMsg = messages.length > 0 && messages[messages.length - 1].role === 'user'
+              ? messages[messages.length - 1]
+              : null;
+            if (lastUserMsg && !finalContext.some(m => m.role === 'user' && m.content === this.formatMessageForApi(lastUserMsg).content)) {
+              finalContext.push(this.formatMessageForApi(lastUserMsg));
+            }
+
             // 新增 AI 占位消息
-            const aiMsgRaw = { id: this.generateMsgId(), role: 'assistant', content: '', reasoning_content: '' };
+            const aiMsgRaw = { 
+              id: this.generateMsgId(), 
+              role: 'assistant', 
+              content: '', 
+              reasoning_content: '',
+              startTime: Date.now(),
+              reasoningStartTime: null,
+              reasoningEndTime: null,
+              firstContentTime: null,
+              endTime: null,
+              elapsed: 0,
+              reasoningElapsed: null,
+              firstContentElapsed: null,
+              totalElapsed: null,
+              inputTokens: null,
+              reasoningTokens: null,
+              answerTokens: null
+            };
             messages.push(aiMsgRaw);
             // 获取响应式代理对象，否则直接修改 aiMsgRaw 不会触发视图更新
             const aiMsg = messages[messages.length - 1];
+            
+            // 启动本轮 AI 消息的实时计时
+            const genState = this.activeGenerations[genKey];
+            genState.aiMsg = aiMsg;
+            genState.timer = setInterval(() => {
+              if (aiMsg.endTime) return;
+              const now = Date.now();
+              aiMsg.elapsed = now - aiMsg.startTime;
+              if (aiMsg.reasoningStartTime && !aiMsg.reasoningEndTime) {
+                aiMsg.reasoningElapsed = now - aiMsg.reasoningStartTime;
+              }
+            }, 100);
             
             if (contextConfig.mode === 'manual') {
               if (!contextConfig.manualSelectedIds) contextConfig.manualSelectedIds = [];
@@ -1677,6 +1908,36 @@
               stream: true
             };
             if (tools.length > 0) payload.tools = tools;
+
+            // 合并项目级请求参数，仅发送非空/有效值，提升跨厂商兼容性
+            const rp = session.requestParams || DEFAULT_REQUEST_PARAMS;
+            if (rp.temperature !== null && rp.temperature !== undefined && rp.temperature !== "") {
+              payload.temperature = Number(rp.temperature);
+            }
+            if (rp.top_p !== null && rp.top_p !== undefined && rp.top_p !== "") {
+              payload.top_p = Number(rp.top_p);
+            }
+            if (rp.max_tokens !== null && rp.max_tokens !== undefined && rp.max_tokens !== "") {
+              payload.max_tokens = Number(rp.max_tokens);
+            }
+            if (rp.presence_penalty !== null && rp.presence_penalty !== undefined && rp.presence_penalty !== "") {
+              payload.presence_penalty = Number(rp.presence_penalty);
+            }
+            if (rp.frequency_penalty !== null && rp.frequency_penalty !== undefined && rp.frequency_penalty !== "") {
+              payload.frequency_penalty = Number(rp.frequency_penalty);
+            }
+            if (rp.stop && Array.isArray(rp.stop) && rp.stop.length > 0) {
+              payload.stop = rp.stop.filter(s => s && s.trim());
+            }
+            if (rp.reasoning_effort && rp.reasoning_effort.trim()) {
+              payload.reasoning_effort = rp.reasoning_effort.trim();
+            }
+            if (rp.thinking_budget !== null && rp.thinking_budget !== undefined && rp.thinking_budget !== "") {
+              payload.thinking_budget = Number(rp.thinking_budget);
+            }
+            if (rp.response_format_type === "json_object") {
+              payload.response_format = { type: "json_object" };
+            }
 
             const response = await fetch(`${targetProvider.url}/chat/completions`, {
               method: 'POST',
@@ -1720,11 +1981,32 @@
                     const deltaReasoning = choice.delta?.reasoning_content || "";
 
                     if (deltaReasoning) {
+                      if (!aiMsg.reasoningStartTime) {
+                        aiMsg.reasoningStartTime = Date.now();
+                      }
                       aiMsg.reasoning_content += deltaReasoning;
                     }
 
                     if (deltaContent) {
+                      if (!aiMsg.firstContentTime) {
+                        aiMsg.firstContentTime = Date.now();
+                        aiMsg.firstContentElapsed = aiMsg.firstContentTime - aiMsg.startTime;
+                        if (aiMsg.reasoningStartTime && !aiMsg.reasoningEndTime) {
+                          aiMsg.reasoningEndTime = aiMsg.firstContentTime;
+                          aiMsg.reasoningElapsed = aiMsg.reasoningEndTime - aiMsg.reasoningStartTime;
+                        }
+                      }
                       aiMsg.content += deltaContent;
+                    }
+
+                    // 提取 usage 中的 token 统计（部分流式接口在最后一帧返回）
+                    if (data.usage) {
+                      if (data.usage.prompt_tokens !== undefined) aiMsg.inputTokens = data.usage.prompt_tokens;
+                      if (data.usage.completion_tokens !== undefined) {
+                        const reasoningTokens = data.usage.completion_tokens_details?.reasoning_tokens || 0;
+                        aiMsg.reasoningTokens = reasoningTokens;
+                        aiMsg.answerTokens = data.usage.completion_tokens - reasoningTokens;
+                      }
                     }
 
                     // 2. 工具调用流式拼接解析 (健壮兼容模式)
@@ -1779,6 +2061,31 @@
                   }
                 }
               }
+            }
+
+            // 当前 AI 消息流已结束，记录结束时间并停止计时
+            if (!aiMsg.endTime) {
+              aiMsg.endTime = Date.now();
+              aiMsg.totalElapsed = aiMsg.endTime - aiMsg.startTime;
+              if (aiMsg.reasoningStartTime && !aiMsg.reasoningEndTime) {
+                aiMsg.reasoningEndTime = aiMsg.endTime;
+                aiMsg.reasoningElapsed = aiMsg.reasoningEndTime - aiMsg.reasoningStartTime;
+              }
+              // 若接口未返回 usage，则按字符数做粗略估算作为兜底
+              if (aiMsg.inputTokens === null) {
+                const contextText = activeSystemPrompt + '\n\n' + finalContext.map(m => m.content).join('\n\n');
+                aiMsg.inputTokens = this.estimateTokens(contextText);
+              }
+              if (aiMsg.reasoningTokens === null) {
+                aiMsg.reasoningTokens = this.estimateTokens(aiMsg.reasoning_content);
+              }
+              if (aiMsg.answerTokens === null) {
+                aiMsg.answerTokens = this.estimateTokens(aiMsg.content);
+              }
+            }
+            if (genState.timer) {
+              clearInterval(genState.timer);
+              genState.timer = null;
             }
 
             // 用户已点击停止，不再继续处理（包括工具调用）
@@ -1839,7 +2146,21 @@
             if (lastMsg) lastMsg.content += `\n\n**请求异常:** ${error.message}`;
           }
         } finally {
-          delete this.activeGenerations[genKey];
+          const genState = this.activeGenerations[genKey];
+          if (genState) {
+            if (genState.timer) clearInterval(genState.timer);
+            if (genState.aiMsg && !genState.aiMsg.endTime) {
+              const now = Date.now();
+              const aiMsg = genState.aiMsg;
+              aiMsg.endTime = now;
+              aiMsg.totalElapsed = aiMsg.endTime - aiMsg.startTime;
+              if (aiMsg.reasoningStartTime && !aiMsg.reasoningEndTime) {
+                aiMsg.reasoningEndTime = now;
+                aiMsg.reasoningElapsed = aiMsg.reasoningEndTime - aiMsg.reasoningStartTime;
+              }
+            }
+            delete this.activeGenerations[genKey];
+          }
           this.saveData();
           this.scrollToBottom();
         }
@@ -1925,7 +2246,22 @@
           importedData.snippets.forEach(s => { if (!s.tags) s.tags = []; });
           this.data.snippets = importedData.snippets;
         }
-        if (importedData.history) this.data.history = importedData.history;
+        if (importedData.history) {
+          this.data.history = importedData.history;
+          this.data.history.forEach(session => {
+            session.branches.forEach(branch => {
+              branch.messages.forEach(msg => {
+                if (msg.role === 'user' && !msg.attachments && msg.content) {
+                  const migrated = this.migrateAttachmentsFromContent(msg.content);
+                  if (migrated.attachments.length > 0) {
+                    msg.content = migrated.content;
+                    msg.attachments = migrated.attachments;
+                  }
+                }
+              });
+            });
+          });
+        }
       },
       checkApiKeyExposure(providers) {
         const keys = (providers || []).filter(p => p.key && p.key.trim());
