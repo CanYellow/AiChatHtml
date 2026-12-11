@@ -43,7 +43,7 @@
 3. 点击右上角 **⚙️ 掌控中心**，填入 API Key 与模型。
 4. 回到聊天区，发送第一条消息。
 
-在线体验：[GitHub Pages](https://github.com/CanYellow/AiChatHtml)
+在线体验：[GitHub Pages](https://canyellow.github.io/AiChatHtml/chat.html)
 
 ---
 
