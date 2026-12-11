@@ -371,6 +371,136 @@
       font-size: 0.65rem;
       color: #999;
     }
+
+    /* 移动端抽屉与响应式布局 */
+    .mobile-header {
+      display: none;
+      flex-shrink: 0;
+      padding: 0.6rem 0.8rem;
+      border-bottom: 1px solid #ddd;
+      background: #fafafa;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.5rem;
+    }
+    .mobile-header-title {
+      font-weight: bold;
+      font-size: 1rem;
+      color: #333;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .mobile-header-actions {
+      display: flex;
+      gap: 0.4rem;
+    }
+    .mobile-header-actions button {
+      padding: 0.3rem 0.6rem;
+      font-size: 0.85rem;
+      width: auto;
+      margin: 0;
+    }
+    .drawer-overlay {
+      display: none;
+      position: fixed;
+      inset: 0;
+      background: rgba(0,0,0,0.35);
+      z-index: 998;
+    }
+    .left-sidebar.drawer-open,
+    .right-workspace.drawer-open {
+      position: fixed;
+      top: 0;
+      bottom: 0;
+      z-index: 999;
+      height: 100vh;
+      max-height: 100vh;
+    }
+    .left-sidebar.drawer-open {
+      left: 0;
+    }
+    .right-workspace.drawer-open {
+      right: 0;
+    }
+
+    @media (max-width: 768px) {
+      body {
+        overflow: auto;
+        height: auto;
+      }
+      .mobile-header {
+        display: flex;
+      }
+      .app-layout {
+        flex-direction: column;
+        height: auto;
+        min-height: 100vh;
+      }
+      .left-sidebar,
+      .right-workspace {
+        display: none;
+        width: 85vw;
+        max-width: 320px;
+        position: fixed;
+        top: 0;
+        bottom: 0;
+        z-index: 999;
+        height: 100vh;
+        max-height: 100vh;
+        border-radius: 0;
+      }
+      .left-sidebar {
+        left: 0;
+        border-right: 1px solid #ddd;
+      }
+      .right-workspace {
+        right: 0;
+        border-left: 1px solid #ddd;
+      }
+      .left-sidebar.drawer-open,
+      .right-workspace.drawer-open {
+        display: flex;
+      }
+      .drawer-overlay.drawer-open {
+        display: block;
+      }
+      .center-chat {
+        min-width: auto;
+        width: 100%;
+        height: calc(100vh - 56px);
+        min-height: calc(100vh - 56px);
+      }
+      .chat-box {
+        margin: 0.3rem;
+        padding: 0.6rem;
+      }
+      .input-area {
+        padding: 0.5rem;
+      }
+      .chat-input-area {
+        height: 70px;
+        min-height: 50px;
+      }
+      .input-actions button,
+      .input-actions label[role="button"] {
+        padding: 0.5rem 1rem;
+        font-size: 1rem;
+      }
+      .msg.user { margin-left: 5%; }
+      .msg.assistant { margin-right: 5%; }
+      .msg-actions {
+        opacity: 1;
+      }
+      .msg-actions button {
+        padding: 0.25rem 0.6rem;
+        font-size: 0.9em;
+      }
+      .selection-toolbar {
+        left: 50% !important;
+        transform: translateX(-50%);
+      }
+    }
   </style>
 </head>
 <body v-scope @vue:mounted="init" :style="{ fontSize: data.settings.globalFontSize + 'px' }">
@@ -532,8 +662,18 @@
     <button class="outline" @click="reuseSelectedText" title="存为可复用文本">♻️ 复用</button>
   </div>
 
+  <header class="mobile-header">
+    <div class="mobile-header-title">MyChat Pro V3</div>
+    <div class="mobile-header-actions">
+      <button class="outline secondary" @click="toggleLeftDrawer">☰ 项目</button>
+      <button class="outline secondary" @click="toggleRightDrawer">📋 卡片</button>
+    </div>
+  </header>
+
+  <div class="drawer-overlay" :class="{ 'drawer-open': leftDrawerOpen || rightDrawerOpen }" @click="closeDrawers"></div>
+
   <div class="app-layout">
-    <aside class="left-sidebar">
+    <aside class="left-sidebar" :class="{ 'drawer-open': leftDrawerOpen }">
       <div class="left-sidebar-scroll">
       <nav>
         <ul><li><strong>MyChat Pro V3 (上下文掌控)</strong></li></ul>
@@ -841,7 +981,7 @@
 
     </main>
 
-    <aside class="right-workspace">
+    <aside class="right-workspace" :class="{ 'drawer-open': rightDrawerOpen }">
       <h6>
         <span>📋 可复用文本</span>
         <button class="outline secondary" style="padding: 0.15rem 0.5rem; font-size: 0.75em; width: auto; margin: 0;" @click="openSnippetModal()">+ 新建</button>
@@ -1062,9 +1202,25 @@
       editContent: "",
       editAttachments: [],
 
+      leftDrawerOpen: false,
+      rightDrawerOpen: false,
+
       get stopSequencesText() {
         if (!this.currentSession || !this.currentSession.requestParams.stop) return "";
         return this.currentSession.requestParams.stop.join('\n');
+      },
+
+      toggleLeftDrawer() {
+        this.leftDrawerOpen = !this.leftDrawerOpen;
+        this.rightDrawerOpen = false;
+      },
+      toggleRightDrawer() {
+        this.rightDrawerOpen = !this.rightDrawerOpen;
+        this.leftDrawerOpen = false;
+      },
+      closeDrawers() {
+        this.leftDrawerOpen = false;
+        this.rightDrawerOpen = false;
       },
 
       // 辅助方法：生成带随机数的唯一 ID，防止循环中生成重复 ID 导致 Vue 渲染崩溃
@@ -1392,6 +1548,7 @@
       switchSession(sid) {
         this.data.settings.activeSessionId = sid;
         this.cancelEdit();
+        this.closeDrawers();
         this.saveData();
         this.scrollToBottom();
       },
@@ -1417,6 +1574,7 @@
       switchBranch(bid) {
         this.currentSession.activeBranchId = bid;
         this.cancelEdit();
+        this.closeDrawers();
         this.saveData();
         this.scrollToBottom();
       },
@@ -1600,6 +1758,7 @@
         const current = this.userInput;
         const separator = current && current.trim().length > 0 ? '\n\n' : '';
         this.userInput = current + separator + s.content;
+        this.closeDrawers();
         this.scrollToBottom();
       },
       toggleSnippetFilterTag(tag) {
